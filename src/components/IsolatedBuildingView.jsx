@@ -2,14 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { Loader2 } from 'lucide-react';
 import heroBuildingUrl from '../3DFiles/HeroBuilding.glb?url';
-import sunriseHdriUrl from '../HDRI/spruit_sunrise_8k.hdr?url';
 
 export function IsolatedBuildingView() {
   const containerRef = useRef(null);
-  const [loadingText, setLoadingText] = useState('Loading 3D building & HDRI environment…');
+  const [loadingText, setLoadingText] = useState('Loading 3D building…');
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -19,14 +17,14 @@ export function IsolatedBuildingView() {
 
     let disposed = false;
     let rafId = null;
-    let envRenderTarget = null;
-    let bgTexture = null;
     let loadedModel = null;
 
     const width = Math.max(1, container.clientWidth);
     const height = Math.max(1, container.clientHeight);
 
     const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x000000);
+
     const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
     camera.position.set(12, 7, 14);
 
@@ -36,9 +34,12 @@ export function IsolatedBuildingView() {
     });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height);
+    renderer.setClearColor(0x000000, 1);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.0;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     container.appendChild(renderer.domElement);
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -46,41 +47,20 @@ export function IsolatedBuildingView() {
     controls.dampingFactor = 0.08;
     controls.target.set(0, 0, 0);
 
-    const pmremGenerator = new THREE.PMREMGenerator(renderer);
-    pmremGenerator.compileEquirectangularShader();
+    // Subtle ambient fill + primary Sun lamp (DirectionalLight)
+    const ambientFill = new THREE.AmbientLight(0xffffff, 0.35);
+    scene.add(ambientFill);
 
-    let hdriDone = false;
-    let modelDone = false;
-    const checkLoaded = () => {
-      if (!disposed && hdriDone && modelDone) {
-        setIsLoading(false);
-      }
-    };
+    const hemiFill = new THREE.HemisphereLight(0xfff5e4, 0x1e293b, 0.45);
+    scene.add(hemiFill);
 
-    const hdrLoader = new HDRLoader();
-    hdrLoader.load(
-      sunriseHdriUrl,
-      (hdrTexture) => {
-        if (disposed) {
-          hdrTexture.dispose();
-          return;
-        }
-        hdrTexture.mapping = THREE.EquirectangularReflectionMapping;
-        envRenderTarget = pmremGenerator.fromEquirectangular(hdrTexture);
-        bgTexture = hdrTexture;
-        scene.environment = envRenderTarget.texture;
-        scene.background = bgTexture;
-        hdriDone = true;
-        checkLoaded();
-      },
-      undefined,
-      () => {
-        if (disposed) return;
-        hdriDone = true;
-        setError((prev) => prev || 'Failed to load HDRI environment.');
-        checkLoaded();
-      }
-    );
+    const sunLight = new THREE.DirectionalLight(0xfff4de, 3.2);
+    sunLight.position.set(25, 40, 20);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+    scene.add(sunLight.target);
 
     const gltfLoader = new GLTFLoader();
     gltfLoader.load(
@@ -93,6 +73,12 @@ export function IsolatedBuildingView() {
         const size = box.getSize(new THREE.Vector3());
 
         model.position.sub(center);
+        model.traverse((obj) => {
+          if (obj.isMesh) {
+            obj.castShadow = true;
+            obj.receiveShadow = true;
+          }
+        });
         scene.add(model);
         loadedModel = model;
 
@@ -105,13 +91,24 @@ export function IsolatedBuildingView() {
         camera.far = maxDim * 50;
         camera.updateProjectionMatrix();
 
+        // Scale sun lamp position and shadow frustum to match the building size
+        sunLight.position.set(maxDim * 1.2, maxDim * 1.8, maxDim * 0.9);
+        sunLight.target.position.set(0, 0, 0);
+        sunLight.shadow.camera.near = maxDim * 0.1;
+        sunLight.shadow.camera.far = maxDim * 6;
+        const halfExtent = maxDim * 0.85;
+        sunLight.shadow.camera.left = -halfExtent;
+        sunLight.shadow.camera.right = halfExtent;
+        sunLight.shadow.camera.top = halfExtent;
+        sunLight.shadow.camera.bottom = -halfExtent;
+        sunLight.shadow.camera.updateProjectionMatrix();
+
         controls.target.set(0, 0, 0);
         controls.minDistance = maxDim * 0.35;
         controls.maxDistance = maxDim * 6;
         controls.update();
 
-        modelDone = true;
-        checkLoaded();
+        setIsLoading(false);
       },
       (progressEvent) => {
         if (disposed || !progressEvent.total) return;
@@ -120,9 +117,8 @@ export function IsolatedBuildingView() {
       },
       () => {
         if (disposed) return;
-        modelDone = true;
-        setError((prev) => prev || 'Failed to load HeroBuilding 3D model.');
-        checkLoaded();
+        setError('Failed to load HeroBuilding 3D model.');
+        setIsLoading(false);
       }
     );
 
@@ -169,9 +165,6 @@ export function IsolatedBuildingView() {
         });
       }
 
-      if (bgTexture) bgTexture.dispose();
-      if (envRenderTarget) envRenderTarget.dispose();
-      pmremGenerator.dispose();
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
@@ -180,11 +173,11 @@ export function IsolatedBuildingView() {
   }, []);
 
   return (
-    <div className="relative h-full w-full">
+    <div className="relative h-full w-full bg-black">
       <div ref={containerRef} className="h-full w-full" />
 
       {isLoading && (
-        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-slate-950/65 backdrop-blur-sm">
+        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-black/75 backdrop-blur-sm">
           <div className="flex items-center gap-2.5 rounded-full border border-slate-700 bg-slate-900/90 px-4 py-2 text-sm text-slate-200 shadow-xl">
             <Loader2 className="h-4 w-4 animate-spin text-amber-400" />
             <span>{loadingText}</span>
