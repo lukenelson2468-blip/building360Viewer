@@ -1,14 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
-const STORAGE_KEYS = {
-  SENSITIVITY: 'building_scrubber_sensitivity_v1'
-};
-
-export const SENSITIVITY_PRESETS = {
-  low: { id: 'low', label: 'Low', pxPerTurn: 900 },
-  medium: { id: 'medium', label: 'Medium', pxPerTurn: 520 },
-  high: { id: 'high', label: 'High', pxPerTurn: 260 }
-};
+const HIGH_SENSITIVITY_PX_PER_TURN = 180;
 
 const folderImageModules = import.meta.glob(
   '../images/*.{png,jpg,jpeg,webp,avif,gif,svg,PNG,JPG,JPEG,WEBP,AVIF,GIF,SVG}',
@@ -30,35 +22,13 @@ function loadFolderImages() {
     );
 }
 
-function readStoredSensitivity() {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEYS.SENSITIVITY);
-    const parsed = raw ? JSON.parse(raw) : null;
-    if (typeof parsed === 'number' && parsed >= 150 && parsed <= 1400) {
-      return parsed;
-    }
-  } catch {
-    // Ignore localStorage read errors
-  }
-  return SENSITIVITY_PRESETS.medium.pxPerTurn;
-}
-
 const BuildingContext = createContext(null);
 
 export function BuildingProvider({ children }) {
   const images = useMemo(() => loadFolderImages(), []);
 
-  const [sensitivityPx, setSensitivityPx] = useState(readStoredSensitivity);
   const [angleDeg, setAngleDeg] = useState(0);
   const [hasInteracted, setHasInteracted] = useState(false);
-
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.SENSITIVITY, JSON.stringify(sensitivityPx));
-    } catch {
-      // Ignore localStorage write errors
-    }
-  }, [sensitivityPx]);
 
   useEffect(() => {
     setAngleDeg(0);
@@ -79,10 +49,10 @@ export function BuildingProvider({ children }) {
   const scrubByPixels = useCallback(
     (deltaX) => {
       if (images.length === 0) return;
-      const deltaDegrees = (deltaX / sensitivityPx) * 360;
+      const deltaDegrees = (deltaX / HIGH_SENSITIVITY_PX_PER_TURN) * 360;
       setAngleDeg((prev) => prev + deltaDegrees);
     },
-    [images.length, sensitivityPx]
+    [images.length]
   );
 
   const resetToNorth = useCallback(() => {
@@ -91,8 +61,6 @@ export function BuildingProvider({ children }) {
 
   const value = {
     images,
-    sensitivityPx,
-    setSensitivityPx,
     normalizedAngle,
     activeImage,
     hasInteracted,
