@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { ImageOff } from 'lucide-react';
+import { Box, ImageOff, Images } from 'lucide-react';
 import { useBuilding } from '../context/BuildingContext';
 import { CompassOverlay } from './CompassOverlay';
 import { DragPrompt } from './DragPrompt';
+import { IsolatedBuildingView } from './IsolatedBuildingView';
 
 export function BuildingScrubber() {
   const {
@@ -14,6 +15,7 @@ export function BuildingScrubber() {
   } = useBuilding();
 
   const [isDragging, setIsDragging] = useState(false);
+  const [isIsolated, setIsIsolated] = useState(false);
   const dragStateRef = useRef({ active: false, pointerId: null, lastX: 0 });
   const preloadedRefs = useRef([]);
 
@@ -67,9 +69,44 @@ export function BuildingScrubber() {
     setIsDragging(false);
   };
 
+  const isolateButton = (
+    <button
+      type="button"
+      onClick={() => setIsIsolated((prev) => !prev)}
+      aria-pressed={isIsolated}
+      className={`absolute left-4 top-1/2 z-30 inline-flex -translate-y-1/2 items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold shadow-lg backdrop-blur-md transition ${
+        isIsolated
+          ? 'border-amber-400 bg-amber-500 text-slate-950 hover:bg-amber-400'
+          : 'border-slate-700/80 bg-slate-950/75 text-slate-100 hover:border-amber-500/60 hover:bg-slate-900'
+      }`}
+    >
+      {isIsolated ? (
+        <>
+          <Images className="h-4 w-4" />
+          <span>Back to Photos</span>
+        </>
+      ) : (
+        <>
+          <Box className="h-4 w-4 text-amber-400" />
+          <span>Isolate Building</span>
+        </>
+      )}
+    </button>
+  );
+
+  if (isIsolated) {
+    return (
+      <main className="relative flex flex-1 overflow-hidden bg-slate-950">
+        {isolateButton}
+        <IsolatedBuildingView />
+      </main>
+    );
+  }
+
   if (images.length === 0) {
     return (
       <main className="relative flex flex-1 items-center justify-center bg-gradient-to-b from-slate-950 to-slate-900 p-6">
+        {isolateButton}
         <CompassOverlay />
         <div className="max-w-md rounded-2xl border border-slate-800 bg-slate-900/90 p-8 text-center shadow-2xl">
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-slate-700 bg-slate-800 text-slate-400">
@@ -97,6 +134,7 @@ export function BuildingScrubber() {
         isDragging ? 'cursor-grabbing' : 'cursor-grab'
       }`}
     >
+      {isolateButton}
       <CompassOverlay />
       <DragPrompt />
 
