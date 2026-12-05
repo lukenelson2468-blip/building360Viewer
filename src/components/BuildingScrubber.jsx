@@ -57,7 +57,7 @@ export function BuildingScrubber() {
       if (!hasInteracted && Math.abs(deltaX) >= 2) {
         setHasInteracted(true);
       }
-      scrubByPixels(deltaX);
+      scrubByPixels(-deltaX);
     }
   };
 
