@@ -5,9 +5,30 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { Loader2 } from 'lucide-react';
+import { FloorModelViewer } from './FloorModelViewer';
 import heroBuildingUrl from '../3DFiles/HeroBuilding.glb?url';
+import groundFloorModel from '../3DFiles/Floors/porcheGLB.glb?url';
+  const floorModelUrls = {
+  0: groundFloorModel,
+  1: groundFloorModel,
+  2: groundFloorModel,
+  3: groundFloorModel,
+  4: groundFloorModel,
+  5: groundFloorModel,
+  6: groundFloorModel,
+  7: groundFloorModel,
+  8: groundFloorModel,
+  9: groundFloorModel,
+  10: groundFloorModel,
+  11: groundFloorModel,
+  12: groundFloorModel,
+  13: groundFloorModel,
+  14: groundFloorModel,
+  15: groundFloorModel,
+  16: groundFloorModel
+}; 
 
-export function IsolatedBuildingView() {
+export function IsolatedBuildingView({ resetNorthTrigger = 0, onAzimuthChange }) {
   const containerRef = useRef(null);
 
   const [loadingText, setLoadingText] = useState('Loading 3D building…');
@@ -19,6 +40,45 @@ export function IsolatedBuildingView() {
 
   const markerDataRef = useRef([]);
   const markerRefs = useRef([]);
+  const controlsRef = useRef(null);
+  const cameraRef = useRef(null);
+  const initialCameraPosRef = useRef(null);
+  const initialAzimuthRef = useRef(0);
+  const buildingLoadedRef = useRef(false);
+  const modalOpenRef = useRef(false);
+  const onAzimuthChangeRef = useRef(onAzimuthChange);
+  onAzimuthChangeRef.current = onAzimuthChange;
+
+  useEffect(() => {
+    if (resetNorthTrigger === 0) return;
+    if (!buildingLoadedRef.current || !controlsRef.current || !cameraRef.current || !initialCameraPosRef.current) {
+      return;
+    }
+    cameraRef.current.position.copy(initialCameraPosRef.current);
+    controlsRef.current.target.set(0, 0, 0);
+    controlsRef.current.update();
+    onAzimuthChangeRef.current?.(0);
+  }, [resetNorthTrigger]);
+
+  useEffect(() => {
+    const isOpen = selectedFloor !== null;
+    modalOpenRef.current = isOpen;
+    if (controlsRef.current) {
+      controlsRef.current.enabled = !isOpen;
+    }
+  }, [selectedFloor]);
+
+  useEffect(() => {
+    if (selectedFloor === null) return undefined;
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setSelectedFloor(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedFloor]);
+ 
 
   useEffect(() => {
     const container = containerRef.current;
@@ -46,6 +106,7 @@ export function IsolatedBuildingView() {
     );
 
     camera.position.set(12, 7, 14);
+    cameraRef.current = camera;
 
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
@@ -59,12 +120,13 @@ export function IsolatedBuildingView() {
     renderer.toneMappingExposure = 1.0;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
 
     container.appendChild(renderer.domElement);
 
     // Camera controls
     const controls = new OrbitControls(camera, renderer.domElement);
+    controlsRef.current = controls;
 
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
@@ -193,6 +255,11 @@ export function IsolatedBuildingView() {
         controls.maxDistance = maxDim * 6;
         controls.update();
 
+        initialCameraPosRef.current = camera.position.clone();
+        initialAzimuthRef.current = controls.getAzimuthalAngle();
+        buildingLoadedRef.current = true;
+        onAzimuthChangeRef.current?.(0);
+
         setIsLoading(false);
       },
 
@@ -234,53 +301,65 @@ export function IsolatedBuildingView() {
     resizeObserver.observe(container);
 
     // Animation loop
+    let lastReportedDeg = 0;
     const animate = () => {
       if (disposed) return;
 
-      controls.update();
+      if (!modalOpenRef.current) {
+        controls.update();
 
-      // Fixed marker column beside the building.
-      // This position never changes when the camera rotates.
-      const markerX =
-        buildingSize.x / 2 + buildingMaxDim * 0.025;
-
-      markerDataRef.current.forEach((marker, index) => {
-        const element = markerRefs.current[index];
-
-        if (!element) return;
-
-        const worldPosition = new THREE.Vector3(
-          markerX,
-          marker.y,
-          0
-        );
-
-        // Project fixed 3D position into screen coordinates
-        const projected = worldPosition.project(camera);
-
-        const visible =
-          projected.z >= -1 &&
-          projected.z <= 1 &&
-          projected.x >= -1 &&
-          projected.x <= 1 &&
-          projected.y >= -1 &&
-          projected.y <= 1;
-
-        element.style.display = visible ? 'flex' : 'none';
-
-        if (visible) {
-          const x =
-            (projected.x * 0.5 + 0.5) * container.clientWidth;
-
-          const y =
-            (-projected.y * 0.5 + 0.5) * container.clientHeight;
-
-          element.style.left = `${x}px`;
-          element.style.top = `${y}px`;
+        if (buildingLoadedRef.current && onAzimuthChangeRef.current) {
+          const deg =
+            ((controls.getAzimuthalAngle() - initialAzimuthRef.current) * 180) / Math.PI;
+          if (Math.abs(deg - lastReportedDeg) >= 0.25) {
+            lastReportedDeg = deg;
+            onAzimuthChangeRef.current(deg);
+          }
         }
-      });
 
-      renderer.render(scene, camera);
+        // Fixed marker column beside the building.
+        // This position never changes when the camera rotates.
+        const markerX =
+          buildingSize.x / 2 + buildingMaxDim * 0.025;
+
+        markerDataRef.current.forEach((marker, index) => {
+          const element = markerRefs.current[index];
+
+          if (!element) return;
+
+          const worldPosition = new THREE.Vector3(
+            markerX,
+            marker.y,
+            0
+          );
+
+          // Project fixed 3D position into screen coordinates
+          const projected = worldPosition.project(camera);
+
+          const visible =
+            projected.z >= -1 &&
+            projected.z <= 1 &&
+            projected.x >= -1 &&
+            projected.x <= 1 &&
+            projected.y >= -1 &&
+            projected.y <= 1;
+
+          element.style.display = visible ? 'flex' : 'none';
+
+          if (visible) {
+            const x =
+              (projected.x * 0.5 + 0.5) * container.clientWidth;
+
+            const y =
+              (-projected.y * 0.5 + 0.5) * container.clientHeight;
+
+            element.style.left = `${x}px`;
+            element.style.top = `${y}px`;
+          }
+        });
+
+        renderer.render(scene, camera);
+      }
 
       rafId = requestAnimationFrame(animate);
     };
@@ -296,6 +375,9 @@ export function IsolatedBuildingView() {
       }
 
       resizeObserver.disconnect();
+      controlsRef.current = null;
+      cameraRef.current = null;
+      buildingLoadedRef.current = false;
       controls.dispose();
 
       if (loadedModel) {
@@ -385,6 +467,48 @@ export function IsolatedBuildingView() {
           );
         })}
       </div>
+
+      {/* Isolated Floor Modal (isolated backdrop; do not stopPropagation on pointermove/pointerup so OrbitControls receives document events) */}
+      {selectedFloor !== null && (
+        <div className="pointer-events-auto absolute inset-0 z-40 touch-none bg-black/50 backdrop-blur-[2px]">
+          <div className="absolute inset-4 flex flex-col overflow-hidden rounded-xl border border-white/20 bg-[#151515] shadow-2xl">
+            {/* Header */}
+            <div className="flex shrink-0 items-center justify-between border-b border-white/10 bg-black/80 px-5 py-3 backdrop-blur-md">
+              <h2 className="text-sm font-medium text-white">
+                {selectedFloor === 0
+                  ? 'Ground Floor'
+                  : selectedFloor === 1
+                  ? '1st Floor'
+                  : `Floor ${selectedFloor}`}
+              </h2>
+
+              <button
+                type="button"
+                onClick={() => setSelectedFloor(null)}
+                className="rounded-full border border-white/20 px-3 py-1 text-xs text-white/80 transition hover:bg-white/15"
+              >
+                Close
+              </button>
+            </div>
+
+            {/* 3D Model */}
+            <div className="min-h-0 flex-1">
+              {floorModelUrls[selectedFloor] ? (
+                <FloorModelViewer
+                  key={selectedFloor}
+                  modelUrl={floorModelUrls[selectedFloor]}
+                />
+              ) : (
+                <div className="flex h-full items-center justify-center text-sm text-white/60">
+                  No 3D model has been assigned to this floor yet.
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      
 
       {/* Loading overlay */}
       {isLoading && (

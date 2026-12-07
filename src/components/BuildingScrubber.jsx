@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Box, ImageOff, Images } from 'lucide-react';
+import { ImageOff } from 'lucide-react';
 import { useBuilding } from '../context/BuildingContext';
-import { CompassOverlay } from './CompassOverlay';
 import { DragPrompt } from './DragPrompt';
 import { IsolatedBuildingView } from './IsolatedBuildingView';
 
-export function BuildingScrubber() {
+export function BuildingScrubber({
+  viewMode = 'landscape',
+  buildingResetTrigger = 0,
+  onBuildingAzimuthChange
+}) {
   const {
     images,
     activeImage,
@@ -15,7 +18,6 @@ export function BuildingScrubber() {
   } = useBuilding();
 
   const [isDragging, setIsDragging] = useState(false);
-  const [isIsolated, setIsIsolated] = useState(false);
   const dragStateRef = useRef({ active: false, pointerId: null, lastX: 0 });
   const preloadedRefs = useRef([]);
 
@@ -69,53 +71,28 @@ export function BuildingScrubber() {
     setIsDragging(false);
   };
 
-  const isolateButton = (
-    <button
-      type="button"
-      onClick={() => setIsIsolated((prev) => !prev)}
-      aria-pressed={isIsolated}
-      className={`absolute left-4 top-1/2 z-30 inline-flex -translate-y-1/2 items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold shadow-lg backdrop-blur-md transition ${
-        isIsolated
-          ? 'border-amber-400 bg-amber-500 text-slate-950 hover:bg-amber-400'
-          : 'border-slate-700/80 bg-slate-950/75 text-slate-100 hover:border-amber-500/60 hover:bg-slate-900'
-      }`}
-    >
-      {isIsolated ? (
-        <>
-          <Images className="h-4 w-4" />
-          <span>Back to Photos</span>
-        </>
-      ) : (
-        <>
-          <Box className="h-4 w-4 text-amber-400" />
-          <span>Isolate Building</span>
-        </>
-      )}
-    </button>
-  );
-
-  if (isIsolated) {
+  if (viewMode === 'building') {
     return (
-      <main className="relative flex flex-1 overflow-hidden bg-slate-950">
-        {isolateButton}
-        <IsolatedBuildingView />
+      <main className="relative flex h-full w-full flex-1 overflow-hidden bg-black">
+        <IsolatedBuildingView
+          resetNorthTrigger={buildingResetTrigger}
+          onAzimuthChange={onBuildingAzimuthChange}
+        />
       </main>
     );
   }
 
   if (images.length === 0) {
     return (
-      <main className="relative flex flex-1 items-center justify-center bg-gradient-to-b from-slate-950 to-slate-900 p-6">
-        {isolateButton}
-        <CompassOverlay />
-        <div className="max-w-md rounded-2xl border border-slate-800 bg-slate-900/90 p-8 text-center shadow-2xl">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-slate-700 bg-slate-800 text-slate-400">
+      <main className="relative flex h-full w-full flex-1 items-center justify-center bg-[#EBEBE8] p-6">
+        <div className="max-w-md rounded-2xl border border-black/10 bg-white/95 p-8 text-center shadow-lg">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-neutral-100 text-[#292B2E]">
             <ImageOff className="h-6 w-6" />
           </div>
-          <h2 className="text-lg font-semibold text-slate-100">No building photos found</h2>
-          <p className="mt-2 text-sm leading-relaxed text-slate-400">
+          <h2 className="text-lg font-semibold text-[#292B2E]">No building photos found</h2>
+          <p className="mt-2 text-sm leading-relaxed text-neutral-500">
             Add your building images into{' '}
-            <code className="rounded bg-slate-800 px-1.5 py-0.5 text-amber-300">src/images/</code>{' '}
+            <code className="rounded bg-neutral-100 px-1.5 py-0.5 text-[#292B2E]">src/images/</code>{' '}
             to begin exploring.
           </p>
         </div>
@@ -130,12 +107,10 @@ export function BuildingScrubber() {
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
       aria-label="Interactive building angle scrubber"
-      className={`relative flex flex-1 touch-none select-none items-center justify-center overflow-hidden bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950 ${
+      className={`relative flex h-full w-full flex-1 touch-none select-none items-center justify-center overflow-hidden bg-[#ECECE9] ${
         isDragging ? 'cursor-grabbing' : 'cursor-grab'
       }`}
     >
-      {isolateButton}
-      <CompassOverlay />
       <DragPrompt />
 
       {activeImage && (
@@ -144,7 +119,7 @@ export function BuildingScrubber() {
           alt="Building exterior view"
           draggable={false}
           decoding="sync"
-          className="pointer-events-none max-h-full max-w-full object-contain p-3 sm:p-6"
+          className="pointer-events-none h-full w-full object-contain"
         />
       )}
     </main>
