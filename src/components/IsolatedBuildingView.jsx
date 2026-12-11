@@ -421,7 +421,7 @@ export function IsolatedBuildingView({ resetNorthTrigger = 0, onAzimuthChange })
   }, []);
 
   return (
-    <div className="relative h-full w-full bg-black">
+    <div className="relative h-full w-full touch-none bg-black">
       <div ref={containerRef} className="h-full w-full" />
 
       {/* Floor buttons */}

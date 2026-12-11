@@ -5,10 +5,10 @@ export function SidebarToggle({ isOpen, onToggle }) {
     <button
       type="button"
       onClick={onToggle}
-      aria-label={isOpen ? 'Collapse apartments sidebar' : 'Expand apartments sidebar'}
+      aria-label={isOpen ? 'Close apartments carousel' : 'Open apartments carousel'}
       aria-expanded={isOpen}
-      title={isOpen ? 'Collapse apartments' : 'Show apartments'}
-      className="pointer-events-auto absolute -left-8 top-1/2 z-30 flex h-12 w-8 -translate-y-1/2 items-center justify-center rounded-l-xl border border-r-0 border-black/10 bg-white text-[#292B2E] shadow-[-4px_2px_14px_rgba(0,0,0,0.1)] transition hover:bg-neutral-50 active:scale-95"
+      title={isOpen ? 'Close apartments' : 'Show apartments'}
+      className="pointer-events-auto absolute -left-8 top-1/2 z-40 flex h-12 w-8 -translate-y-1/2 items-center justify-center rounded-l-xl border border-r-0 border-black/10 bg-white/95 text-[#292B2E] shadow-[-4px_2px_14px_rgba(0,0,0,0.12)] backdrop-blur-md transition hover:bg-white active:scale-95"
     >
       {isOpen ? (
         <ChevronRight className="h-4 w-4" />
