@@ -3,12 +3,68 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { ApartmentCard } from './ApartmentCard';
 import { SidebarToggle } from './SidebarToggle';
 
-const PEEK_OFFSETS = [
-  { x: 0, y: 0, scale: 1, z: 30, opacity: 1 },
-  { x: 16, y: 6, scale: 0.95, z: 25, opacity: 0.96 },
-  { x: 30, y: 12, scale: 0.9, z: 20, opacity: 0.9 },
-  { x: 42, y: 18, scale: 0.85, z: 15, opacity: 0.8 }
-];
+function computeCarouselMetrics(viewerWidth, viewerHeight) {
+  const vw = Math.max(280, viewerWidth || 1024);
+  const vh = Math.max(260, viewerHeight || 720);
+
+  const isLandscapeShort = vh < 540 && vw > vh;
+  const isPortraitNarrow = vw < 640 && vh >= vw;
+
+  const topReserve = isLandscapeShort ? 56 : 72;
+  const bottomReserve = isLandscapeShort ? 56 : 72;
+  const controlsReserve = isLandscapeShort ? 44 : 58;
+  const availCardH = Math.max(145, vh - topReserve - bottomReserve - controlsReserve - 12);
+
+  if (isLandscapeShort) {
+    const cardH = Math.min(250, Math.round(availCardH));
+    const cardW = Math.min(340, Math.max(210, Math.round(vw * 0.41)));
+    return {
+      cardW,
+      cardH,
+      padRight: 28,
+      compact: true,
+      peeks: [
+        { x: 0, y: 0, scale: 1, z: 30, opacity: 1 },
+        { x: 9, y: 3, scale: 0.95, z: 25, opacity: 0.95 },
+        { x: 17, y: 6, scale: 0.9, z: 20, opacity: 0.88 },
+        { x: 24, y: 9, scale: 0.85, z: 15, opacity: 0.78 }
+      ]
+    };
+  }
+
+  if (isPortraitNarrow) {
+    const cardW = Math.min(330, Math.max(215, Math.round(vw - 74)));
+    const cardH = Math.min(340, Math.max(210, Math.round(availCardH * 0.72)));
+    return {
+      cardW,
+      cardH,
+      padRight: 30,
+      compact: cardH < 250,
+      peeks: [
+        { x: 0, y: 0, scale: 1, z: 30, opacity: 1 },
+        { x: 10, y: 4, scale: 0.95, z: 25, opacity: 0.95 },
+        { x: 19, y: 8, scale: 0.9, z: 20, opacity: 0.88 },
+        { x: 26, y: 12, scale: 0.85, z: 15, opacity: 0.78 }
+      ]
+    };
+  }
+
+  // Tablet & Desktop
+  const cardW = Math.min(440, Math.max(310, Math.round(vw * 0.35)));
+  const cardH = Math.min(390, Math.max(240, Math.round(availCardH * 0.78)));
+  return {
+    cardW,
+    cardH,
+    padRight: 54,
+    compact: cardH < 250,
+    peeks: [
+      { x: 0, y: 0, scale: 1, z: 30, opacity: 1 },
+      { x: 16, y: 6, scale: 0.95, z: 25, opacity: 0.96 },
+      { x: 30, y: 12, scale: 0.9, z: 20, opacity: 0.9 },
+      { x: 42, y: 18, scale: 0.85, z: 15, opacity: 0.8 }
+    ]
+  };
+}
 
 export function ApartmentCarousel({
   apartments,
@@ -17,7 +73,8 @@ export function ApartmentCarousel({
   selectedApartmentId,
   onSelectApartment,
   isOpen,
-  onToggle
+  onToggle,
+  viewerSize
 }) {
   const [shuffleState, setShuffleState] = useState(null);
   const [isAnimating, setIsAnimating] = useState(false);
@@ -30,6 +87,11 @@ export function ApartmentCarousel({
       timersRef.current = [];
     };
   }, []);
+
+  const metrics = useMemo(
+    () => computeCarouselMetrics(viewerSize?.width, viewerSize?.height),
+    [viewerSize?.width, viewerSize?.height]
+  );
 
   const apartmentsById = useMemo(
     () => new Map(apartments.map((apt) => [apt.id, apt])),
@@ -96,25 +158,28 @@ export function ApartmentCarousel({
   };
 
   const getCardStyle = (aptId, stackIndex) => {
+    const { peeks } = metrics;
+    const lastPeek = peeks[peeks.length - 1];
+
     if (shuffleState && shuffleState.id === aptId) {
       if (shuffleState.dir === 'next' && shuffleState.stage === 'out') {
         return {
-          transform: 'translate3d(-72%, -18px, 0) scale(1.03) rotate(-6deg)',
+          transform: 'translate3d(-72%, -16px, 0) scale(1.03) rotate(-6deg)',
           zIndex: 40,
           opacity: 0.94
         };
       }
       if (shuffleState.dir === 'next' && shuffleState.stage === 'under') {
-        const backSlot = PEEK_OFFSETS[Math.min(stackIndex, PEEK_OFFSETS.length - 1)];
+        const backSlot = peeks[Math.min(stackIndex, peeks.length - 1)];
         return {
           transform: `translate3d(${backSlot.x}px, ${backSlot.y}px, 0) scale(${backSlot.scale}) rotate(0deg)`,
           zIndex: 1,
-          opacity: stackIndex >= PEEK_OFFSETS.length ? 0 : backSlot.opacity
+          opacity: stackIndex >= peeks.length ? 0 : backSlot.opacity
         };
       }
       if (shuffleState.dir === 'prev' && shuffleState.stage === 'out') {
         return {
-          transform: 'translate3d(-72%, 14px, 0) scale(0.95) rotate(-5deg)',
+          transform: 'translate3d(-72%, 12px, 0) scale(0.95) rotate(-5deg)',
           zIndex: 1,
           opacity: 0.96
         };
@@ -128,8 +193,8 @@ export function ApartmentCarousel({
       }
     }
 
-    if (stackIndex < PEEK_OFFSETS.length) {
-      const slot = PEEK_OFFSETS[stackIndex];
+    if (stackIndex < peeks.length) {
+      const slot = peeks[stackIndex];
       return {
         transform: `translate3d(${slot.x}px, ${slot.y}px, 0) scale(${slot.scale}) rotate(0deg)`,
         zIndex: slot.z,
@@ -138,7 +203,7 @@ export function ApartmentCarousel({
     }
 
     return {
-      transform: 'translate3d(48px, 20px, 0) scale(0.82) rotate(0deg)',
+      transform: `translate3d(${lastPeek.x + 6}px, ${lastPeek.y + 2}px, 0) scale(0.82) rotate(0deg)`,
       zIndex: 5,
       opacity: 0
     };
@@ -147,10 +212,16 @@ export function ApartmentCarousel({
   return (
     <div
       aria-label="Apartments card carousel"
+      style={{
+        '--carousel-card-w': `${metrics.cardW}px`,
+        '--carousel-card-h': `${metrics.cardH}px`,
+        '--carousel-pr': `${metrics.padRight}px`
+      }}
       className="pointer-events-none absolute inset-y-0 right-0 z-30 flex items-center justify-end"
     >
       <div
-        className={`relative flex flex-col items-center pr-8 transition-transform duration-300 ease-out sm:pr-12 md:pr-14 ${
+        style={{ paddingRight: 'var(--carousel-pr)' }}
+        className={`relative flex flex-col items-center transition-transform duration-300 ease-out ${
           isOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
@@ -162,13 +233,22 @@ export function ApartmentCarousel({
           }`}
         >
           {orderedApartments.length === 0 ? (
-            <div className="pointer-events-auto w-[min(80vw,340px)] rounded-3xl border border-black/10 bg-white/95 p-6 text-center text-xs text-neutral-500 shadow-xl sm:w-[390px]">
+            <div
+              style={{ width: 'var(--carousel-card-w)' }}
+              className="pointer-events-auto rounded-3xl border border-black/10 bg-white/95 p-6 text-center text-xs text-neutral-500 shadow-xl"
+            >
               No floor-plan images found in <code>src/assets/FloorPlans/</code>.
             </div>
           ) : (
             <>
               {/* Stacked Physical Card Deck */}
-              <div className="relative h-[300px] w-[min(78vw,320px)] sm:h-[372px] sm:w-[390px] lg:w-[430px]">
+              <div
+                style={{
+                  width: 'var(--carousel-card-w)',
+                  height: 'var(--carousel-card-h)'
+                }}
+                className="relative max-w-[calc(100dvw-5rem)]"
+              >
                 {orderedApartments.map((apartment, index) => {
                   const isForeground = index === 0 && !isAnimating;
                   const style = getCardStyle(apartment.id, index);
@@ -181,6 +261,7 @@ export function ApartmentCarousel({
                     >
                       <ApartmentCard
                         apartment={apartment}
+                        compact={metrics.compact}
                         interactive={isForeground}
                         isSelected={selectedApartmentId === apartment.id}
                         onSelect={(id) =>
@@ -193,19 +274,25 @@ export function ApartmentCarousel({
               </div>
 
               {/* Deck Controls */}
-              <div className="pointer-events-auto mt-4 flex items-center gap-2 rounded-full border border-black/10 bg-white/95 p-1.5 shadow-[0_6px_20px_rgba(0,0,0,0.12)] backdrop-blur-md">
+              <div
+                className={`pointer-events-auto flex items-center gap-1.5 rounded-full border border-black/10 bg-white/95 shadow-[0_6px_20px_rgba(0,0,0,0.12)] backdrop-blur-md ${
+                  metrics.compact ? 'mt-2.5 p-1' : 'mt-4 gap-2 p-1.5'
+                }`}
+              >
                 <button
                   type="button"
                   onClick={handlePrev}
                   disabled={isAnimating || orderedApartments.length <= 1}
                   aria-label="Previous apartment"
-                  className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1.5 text-xs font-medium text-[#292B2E] transition hover:bg-black/5 active:scale-95 disabled:opacity-40"
+                  className={`inline-flex items-center gap-1 rounded-full bg-white font-medium text-[#292B2E] transition hover:bg-black/5 active:scale-95 disabled:opacity-40 ${
+                    metrics.compact ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'
+                  }`}
                 >
                   <ChevronLeft className="h-3.5 w-3.5" />
                   <span>Prev</span>
                 </button>
 
-                <span className="min-w-[46px] text-center font-mono text-xs font-semibold text-neutral-500">
+                <span className="min-w-[42px] text-center font-mono text-[11px] font-semibold text-neutral-500 sm:min-w-[46px] sm:text-xs">
                   {String(frontOriginalIndex + 1).padStart(2, '0')} /{' '}
                   {String(apartments.length).padStart(2, '0')}
                 </span>
@@ -215,7 +302,9 @@ export function ApartmentCarousel({
                   onClick={handleNext}
                   disabled={isAnimating || orderedApartments.length <= 1}
                   aria-label="Next apartment"
-                  className="inline-flex items-center gap-1 rounded-full bg-[#292B2E] px-3 py-1.5 text-xs font-medium text-white transition hover:bg-[#1e2022] active:scale-95 disabled:opacity-40"
+                  className={`inline-flex items-center gap-1 rounded-full bg-[#292B2E] font-medium text-white transition hover:bg-[#1e2022] active:scale-95 disabled:opacity-40 ${
+                    metrics.compact ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'
+                  }`}
                 >
                   <span>Next</span>
                   <ChevronRight className="h-3.5 w-3.5" />

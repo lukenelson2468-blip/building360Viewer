@@ -1,17 +1,22 @@
-import { Compass, Maximize2, Minimize2, X } from 'lucide-react';
+import { Compass, Maximize2, Minimize2, RotateCw, X } from 'lucide-react';
 
 export function BottomControls({
   onResetNorth,
   isFullscreen,
   onToggleFullscreen,
   showOnboarding = false,
-  onDismissOnboarding
+  onDismissOnboarding,
+  showRotateHint = false,
+  onDismissRotateHint,
+  compactHeight = false
 }) {
   return (
     <div
-      className={`pointer-events-none absolute inset-x-0 bottom-[max(1rem,env(safe-area-inset-bottom))] flex flex-col items-center gap-3 px-4 ${
-        showOnboarding ? 'z-50' : 'z-30'
-      }`}
+      className={`pointer-events-none absolute inset-x-0 flex flex-col items-center gap-2.5 px-4 ${
+        compactHeight
+          ? 'bottom-[max(0.625rem,env(safe-area-inset-bottom))]'
+          : 'bottom-[max(1rem,env(safe-area-inset-bottom))]'
+      } ${showOnboarding ? 'z-50' : 'z-30'}`}
     >
       {showOnboarding && (
         <div
@@ -26,6 +31,25 @@ export function BottomControls({
             className="inline-flex items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-1 text-[11px] font-semibold text-neutral-600 transition hover:bg-neutral-200 hover:text-[#292B2E]"
           >
             <span>Skip</span>
+            <X className="h-3 w-3" />
+          </button>
+        </div>
+      )}
+
+      {!showOnboarding && showRotateHint && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-auto flex items-center gap-2 rounded-full border border-black/10 bg-white/95 py-1.5 pl-3.5 pr-2 text-xs font-medium text-[#292B2E] shadow-[0_6px_22px_rgba(0,0,0,0.14)] backdrop-blur-md"
+        >
+          <RotateCw className="h-3.5 w-3.5 shrink-0 text-[#292B2E]" />
+          <span>Rotate your device to landscape</span>
+          <button
+            type="button"
+            onClick={onDismissRotateHint}
+            aria-label="Dismiss rotation hint"
+            className="flex h-5 w-5 items-center justify-center rounded-full bg-neutral-100 text-neutral-600 transition hover:bg-neutral-200 hover:text-[#292B2E]"
+          >
             <X className="h-3 w-3" />
           </button>
         </div>
