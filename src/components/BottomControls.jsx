@@ -4,6 +4,7 @@ export function BottomControls({
   onResetNorth,
   isFullscreen,
   onToggleFullscreen,
+  enableFullscreen = true,
   showOnboarding = false,
   onDismissOnboarding,
   showRotateHint = false,
@@ -79,24 +80,26 @@ export function BottomControls({
           <Compass className="h-4 w-4" />
         </button>
 
-        <button
-          type="button"
-          onClick={onToggleFullscreen}
-          title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
-          aria-label={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
-          aria-pressed={isFullscreen}
-          className={`relative flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#292B2E] transition duration-200 hover:bg-neutral-50 active:scale-95 ${
-            showOnboarding
-              ? 'ring-4 ring-white/90 shadow-[0_0_28px_rgba(255,255,255,0.85)]'
-              : 'shadow-xs hover:bg-black/5'
-          }`}
-        >
-          {isFullscreen ? (
-            <Minimize2 className="h-4 w-4" />
-          ) : (
-            <Maximize2 className="h-4 w-4" />
-          )}
-        </button>
+        {enableFullscreen && (
+          <button
+            type="button"
+            onClick={onToggleFullscreen}
+            title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+            aria-label={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+            aria-pressed={isFullscreen}
+            className={`relative flex h-9 w-9 items-center justify-center rounded-full bg-white text-[#292B2E] transition duration-200 hover:bg-neutral-50 active:scale-95 ${
+              showOnboarding
+                ? 'ring-4 ring-white/90 shadow-[0_0_28px_rgba(255,255,255,0.85)]'
+                : 'shadow-xs hover:bg-black/5'
+            }`}
+          >
+            {isFullscreen ? (
+              <Minimize2 className="h-4 w-4" />
+            ) : (
+              <Maximize2 className="h-4 w-4" />
+            )}
+          </button>
+        )}
       </div>
     </div>
   );

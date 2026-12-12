@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Loader2 } from 'lucide-react';
 import { useBuilding } from '../context/BuildingContext';
-import { loadApartments } from '../data/apartments';
+import { useProject } from '../hooks/useProject';
 import { BuildingScrubber } from './BuildingScrubber';
 import { TopNavigation } from './TopNavigation';
+import { BuildingSelector } from './BuildingSelector';
+import { BrandingBadge } from './BrandingBadge';
 import { CompassOverlay } from './CompassOverlay';
 import { BottomControls } from './BottomControls';
 import { ApartmentCarousel } from './ApartmentCarousel';
@@ -10,17 +13,18 @@ import { FullscreenOnboarding } from './FullscreenOnboarding';
 
 const ONBOARDING_DISMISSED_KEY = 'fullscreen_onboarding_dismissed';
 
-export function ViewerLayout() {
+export function ViewerLayout({ projectId }) {
   const { normalizedAngle, resetToNorth: resetLandscapeNorth } = useBuilding();
+  const { project, loading: projectLoading, error: projectError } = useProject(projectId);
 
-  const apartments = useMemo(() => loadApartments(), []);
   const layoutRef = useRef(null);
   const viewerRef = useRef(null);
   const measureRafRef = useRef(null);
 
   const [viewMode, setViewMode] = useState('landscape');
+  const [selectedBuildingId, setSelectedBuildingId] = useState(null);
   const [isCarouselOpen, setIsCarouselOpen] = useState(false);
-  const [cardOrder, setCardOrder] = useState(() => apartments.map((a) => a.id));
+  const [cardOrder, setCardOrder] = useState([]);
   const [selectedApartmentId, setSelectedApartmentId] = useState(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
@@ -31,6 +35,97 @@ export function ViewerLayout() {
     width: typeof window !== 'undefined' ? window.innerWidth : 1024,
     height: typeof window !== 'undefined' ? window.innerHeight : 720
   }));
+
+  const viewerSettings = project?.viewerSettings;
+  const enableLandscape = viewerSettings?.enableLandscape ?? true;
+  const enableBuilding = viewerSettings?.enableBuilding ?? true;
+  const enableApartments = viewerSettings?.enableApartments ?? true;
+  const enableFullscreen = viewerSettings?.enableFullscreen ?? true;
+  const enable360 = viewerSettings?.enable360 ?? true;
+
+  // Initialize building selection and viewer mode when project loads or changes
+  useEffect(() => {
+    if (!project) {
+      setSelectedBuildingId(null);
+      setSelectedApartmentId(null);
+      setCardOrder([]);
+      return;
+    }
+
+    const { defaultMode, enableLandscape: canLandscape, enableBuilding: canBuilding } =
+      project.viewerSettings;
+
+    if (defaultMode === 'building' && canBuilding) {
+      setViewMode('building');
+    } else if (defaultMode === 'landscape' && canLandscape) {
+      setViewMode('landscape');
+    } else if (canBuilding) {
+      setViewMode('building');
+    } else {
+      setViewMode('landscape');
+    }
+
+    setSelectedBuildingId((prev) => {
+      if (prev && project.buildings.some((b) => b.id === prev)) {
+        return prev;
+      }
+      return project.buildings[0]?.id ?? null;
+    });
+
+    setSelectedApartmentId(null);
+  }, [project]);
+
+  // Reflect project name and developer branding in document title
+  useEffect(() => {
+    if (!project) return;
+    document.title = project.branding.developerName
+      ? `${project.name} — ${project.branding.developerName}`
+      : project.name;
+  }, [project]);
+
+  const buildings = project?.buildings ?? [];
+
+  const selectedBuilding = useMemo(
+    () => buildings.find((building) => building.id === selectedBuildingId) ?? null,
+    [buildings, selectedBuildingId]
+  );
+
+  const apartments = useMemo(
+    () => selectedBuilding?.apartments ?? [],
+    [selectedBuilding]
+  );
+
+  const selectedApartment = useMemo(
+    () => apartments.find((apt) => apt.id === selectedApartmentId) ?? null,
+    [apartments, selectedApartmentId]
+  );
+
+  // Reconcile apartment card order and clear invalid apartment selection when building/apartments change
+  useEffect(() => {
+    const validIds = new Set(apartments.map((apt) => apt.id));
+
+    setCardOrder((prev) => {
+      const preserved = prev.filter((id) => validIds.has(id));
+      const preservedSet = new Set(preserved);
+      const added = apartments.map((apt) => apt.id).filter((id) => !preservedSet.has(id));
+      return [...preserved, ...added];
+    });
+
+    setSelectedApartmentId((prev) => (prev && validIds.has(prev) ? prev : null));
+  }, [apartments]);
+
+  const handleSelectBuilding = useCallback(
+    (buildingId) => {
+      if (buildingId === selectedBuildingId) return;
+      const nextBuilding = buildings.find((b) => b.id === buildingId) ?? null;
+      const nextApartmentIds = new Set((nextBuilding?.apartments ?? []).map((a) => a.id));
+
+      setSelectedBuildingId(nextBuilding ? nextBuilding.id : null);
+      setBuildingAzimuth(0);
+      setSelectedApartmentId((prev) => (prev && nextApartmentIds.has(prev) ? prev : null));
+    },
+    [buildings, selectedBuildingId]
+  );
 
   const scheduleMeasure = useCallback(() => {
     if (measureRafRef.current !== null) {
@@ -55,6 +150,7 @@ export function ViewerLayout() {
   }, []);
 
   useEffect(() => {
+    if (!project) return undefined;
     scheduleMeasure();
 
     const viewerEl = viewerRef.current;
@@ -79,7 +175,7 @@ export function ViewerLayout() {
       window.removeEventListener('resize', handleOrientationOrResize);
       window.removeEventListener('orientationchange', handleOrientationOrResize);
     };
-  }, [scheduleMeasure]);
+  }, [scheduleMeasure, project]);
 
   const releaseOrientationLock = useCallback(() => {
     try {
@@ -138,6 +234,11 @@ export function ViewerLayout() {
   }, [releaseOrientationLock, scheduleMeasure]);
 
   useEffect(() => {
+    if (!project || !enableFullscreen) {
+      setShowOnboarding(false);
+      return undefined;
+    }
+
     let dismissed = false;
     try {
       dismissed = sessionStorage.getItem(ONBOARDING_DISMISSED_KEY) === '1';
@@ -154,7 +255,7 @@ export function ViewerLayout() {
     }, 1500);
 
     return () => clearTimeout(timerId);
-  }, []);
+  }, [project, enableFullscreen]);
 
   const dismissOnboarding = useCallback(() => {
     setShowOnboarding(false);
@@ -174,6 +275,8 @@ export function ViewerLayout() {
   }, [viewMode, resetLandscapeNorth]);
 
   const handleToggleFullscreen = useCallback(async () => {
+    if (!enableFullscreen) return;
+
     if (showOnboarding) {
       dismissOnboarding();
     }
@@ -213,14 +316,55 @@ export function ViewerLayout() {
         setShowRotateHint(true);
       }
     }
-  }, [showOnboarding, dismissOnboarding, attemptLandscapeLock, releaseOrientationLock, scheduleMeasure]);
+  }, [
+    enableFullscreen,
+    showOnboarding,
+    dismissOnboarding,
+    attemptLandscapeLock,
+    releaseOrientationLock,
+    scheduleMeasure
+  ]);
+
+  if (projectLoading) {
+    return (
+      <div className="flex h-dvh w-dvw items-center justify-center bg-[#F3F3F1] text-[#292B2E]">
+        <div className="flex items-center gap-2.5 rounded-full border border-black/10 bg-white px-4 py-2 text-sm shadow-sm">
+          <Loader2 className="h-4 w-4 animate-spin text-amber-500" />
+          <span>Loading project…</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (projectError || !project) {
+    return (
+      <div className="flex h-dvh w-dvw items-center justify-center bg-[#F3F3F1] p-6 text-[#292B2E]">
+        <div className="max-w-md rounded-2xl border border-black/10 bg-white p-6 text-center shadow-lg">
+          <h1 className="text-base font-semibold">Project unavailable</h1>
+          <p className="mt-2 text-sm text-neutral-500">
+            {projectError || 'The requested project could not be loaded.'}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  const brandingStyle = {
+    '--brand-primary': project.branding.primaryColor || '#292B2E',
+    '--brand-secondary': project.branding.secondaryColor || '#FAFAF8',
+    '--brand-accent': project.branding.accentColor || '#F59E0B'
+  };
 
   const activeCompassAngle = viewMode === 'building' ? buildingAzimuth : normalizedAngle;
   const isCompactHeight = viewerSize.height < 540 && viewerSize.width > viewerSize.height;
+  const showBuildingSelector =
+    buildings.length > 1 || (viewMode === 'building' && buildings.length > 0);
 
   return (
     <div
       ref={layoutRef}
+      style={brandingStyle}
+      data-selected-apartment-id={selectedApartment?.id ?? ''}
       className={`flex h-dvh w-dvw overflow-hidden bg-[#F3F3F1] ${
         isFullscreen
           ? 'p-0'
@@ -238,41 +382,65 @@ export function ViewerLayout() {
           className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden"
         >
           <div
-            className={`pointer-events-none absolute inset-x-3 z-30 flex items-center justify-between gap-2 sm:inset-x-4 ${
+            className={`pointer-events-none absolute inset-x-3 z-30 flex flex-col items-center gap-2 sm:inset-x-4 ${
               isCompactHeight
                 ? 'top-[max(0.5rem,env(safe-area-inset-top))]'
                 : 'top-[max(0.75rem,env(safe-area-inset-top))] sm:top-4'
             }`}
           >
-            <div className="hidden w-11 shrink-0 sm:block" aria-hidden="true" />
-            <TopNavigation
-              viewMode={viewMode}
-              onSelectMode={setViewMode}
-              isCarouselOpen={isCarouselOpen}
-              onToggleCarousel={() => setIsCarouselOpen((prev) => !prev)}
-            />
-            <CompassOverlay
-              angle={activeCompassAngle}
-              onResetNorth={handleResetNorth}
-            />
+            <div className="flex w-full items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center md:min-w-[140px]">
+                <BrandingBadge branding={project.branding} projectName={project.name} />
+              </div>
+
+              <TopNavigation
+                viewMode={viewMode}
+                onSelectMode={setViewMode}
+                isCarouselOpen={isCarouselOpen}
+                onToggleCarousel={() => setIsCarouselOpen((prev) => !prev)}
+                enableLandscape={enableLandscape}
+                enableBuilding={enableBuilding}
+                enableApartments={enableApartments}
+              />
+
+              <div className="flex shrink-0 items-center justify-end md:min-w-[140px]">
+                <CompassOverlay
+                  angle={activeCompassAngle}
+                  onResetNorth={handleResetNorth}
+                />
+              </div>
+            </div>
+
+            {showBuildingSelector && (
+              <BuildingSelector
+                buildings={buildings}
+                selectedBuildingId={selectedBuildingId}
+                onSelectBuilding={handleSelectBuilding}
+              />
+            )}
           </div>
 
           <BuildingScrubber
             viewMode={viewMode}
+            enable360={enable360}
+            buildingModelUrl={selectedBuilding?.model?.url}
+            floorModels={selectedBuilding?.floorModels}
             buildingResetTrigger={buildingResetTrigger}
             onBuildingAzimuthChange={setBuildingAzimuth}
           />
 
-          <ApartmentCarousel
-            apartments={apartments}
-            cardOrder={cardOrder}
-            onChangeOrder={setCardOrder}
-            selectedApartmentId={selectedApartmentId}
-            onSelectApartment={setSelectedApartmentId}
-            isOpen={isCarouselOpen}
-            onToggle={() => setIsCarouselOpen((prev) => !prev)}
-            viewerSize={viewerSize}
-          />
+          {enableApartments && (
+            <ApartmentCarousel
+              apartments={apartments}
+              cardOrder={cardOrder}
+              onChangeOrder={setCardOrder}
+              selectedApartmentId={selectedApartmentId}
+              onSelectApartment={setSelectedApartmentId}
+              isOpen={isCarouselOpen}
+              onToggle={() => setIsCarouselOpen((prev) => !prev)}
+              viewerSize={viewerSize}
+            />
+          )}
 
           <FullscreenOnboarding
             visible={showOnboarding}
@@ -283,6 +451,7 @@ export function ViewerLayout() {
             onResetNorth={handleResetNorth}
             isFullscreen={isFullscreen}
             onToggleFullscreen={handleToggleFullscreen}
+            enableFullscreen={enableFullscreen}
             showOnboarding={showOnboarding}
             onDismissOnboarding={dismissOnboarding}
             showRotateHint={showRotateHint}

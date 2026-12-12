@@ -6,29 +6,14 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { Loader2 } from 'lucide-react';
 import { FloorModelViewer } from './FloorModelViewer';
-import heroBuildingUrl from '../3DFiles/HeroBuilding.glb?url';
-import groundFloorModel from '../3DFiles/Floors/porcheGLB.glb?url';
-  const floorModelUrls = {
-  0: groundFloorModel,
-  1: groundFloorModel,
-  2: groundFloorModel,
-  3: groundFloorModel,
-  4: groundFloorModel,
-  5: groundFloorModel,
-  6: groundFloorModel,
-  7: groundFloorModel,
-  8: groundFloorModel,
-  9: groundFloorModel,
-  10: groundFloorModel,
-  11: groundFloorModel,
-  12: groundFloorModel,
-  13: groundFloorModel,
-  14: groundFloorModel,
-  15: groundFloorModel,
-  16: groundFloorModel
-}; 
 
-export function IsolatedBuildingView({ resetNorthTrigger = 0, onAzimuthChange }) {
+export function IsolatedBuildingView({
+  modelUrl,
+  floorModels = {},
+  isActive = true,
+  resetNorthTrigger = 0,
+  onAzimuthChange
+}) {
   const containerRef = useRef(null);
 
   const [loadingText, setLoadingText] = useState('Loading 3D building…');
@@ -46,6 +31,8 @@ export function IsolatedBuildingView({ resetNorthTrigger = 0, onAzimuthChange })
   const initialAzimuthRef = useRef(0);
   const buildingLoadedRef = useRef(false);
   const modalOpenRef = useRef(false);
+  const isActiveRef = useRef(isActive);
+  isActiveRef.current = isActive;
   const onAzimuthChangeRef = useRef(onAzimuthChange);
   onAzimuthChangeRef.current = onAzimuthChange;
 
@@ -83,6 +70,21 @@ export function IsolatedBuildingView({ resetNorthTrigger = 0, onAzimuthChange })
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return undefined;
+
+    markerDataRef.current = [];
+    markerRefs.current = [];
+    setFloorButtons([]);
+    setSelectedFloor(null);
+
+    if (!modelUrl) {
+      setIsLoading(false);
+      setError('No 3D model has been assigned to this building.');
+      return undefined;
+    }
+
+    setIsLoading(true);
+    setLoadingText('Loading 3D building…');
+    setError('');
 
     let disposed = false;
     let rafId = null;
@@ -160,7 +162,7 @@ export function IsolatedBuildingView({ resetNorthTrigger = 0, onAzimuthChange })
     const gltfLoader = new GLTFLoader();
 
     gltfLoader.load(
-      heroBuildingUrl,
+      modelUrl,
 
       (gltf) => {
         if (disposed) return;
@@ -279,7 +281,7 @@ export function IsolatedBuildingView({ resetNorthTrigger = 0, onAzimuthChange })
       () => {
         if (disposed) return;
 
-        setError('Failed to load HeroBuilding 3D model.');
+        setError('Failed to load building 3D model.');
         setIsLoading(false);
       }
     );
@@ -305,7 +307,7 @@ export function IsolatedBuildingView({ resetNorthTrigger = 0, onAzimuthChange })
     const animate = () => {
       if (disposed) return;
 
-      if (!modalOpenRef.current) {
+      if (!modalOpenRef.current && isActiveRef.current) {
         controls.update();
 
         if (buildingLoadedRef.current && onAzimuthChangeRef.current) {
@@ -418,7 +420,7 @@ export function IsolatedBuildingView({ resetNorthTrigger = 0, onAzimuthChange })
         container.removeChild(renderer.domElement);
       }
     };
-  }, []);
+  }, [modelUrl]);
 
   return (
     <div className="relative h-full w-full touch-none bg-black">
@@ -493,10 +495,10 @@ export function IsolatedBuildingView({ resetNorthTrigger = 0, onAzimuthChange })
 
             {/* 3D Model */}
             <div className="min-h-0 flex-1">
-              {floorModelUrls[selectedFloor] ? (
+              {floorModels?.[selectedFloor]?.url ? (
                 <FloorModelViewer
-                  key={selectedFloor}
-                  modelUrl={floorModelUrls[selectedFloor]}
+                  key={`${modelUrl}-${selectedFloor}`}
+                  modelUrl={floorModels[selectedFloor].url}
                 />
               ) : (
                 <div className="flex h-full items-center justify-center text-sm text-white/60">

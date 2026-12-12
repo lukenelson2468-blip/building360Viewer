@@ -82,6 +82,14 @@ export function ApartmentCarousel({
   const timersRef = useRef([]);
 
   useEffect(() => {
+    timersRef.current.forEach((id) => clearTimeout(id));
+    timersRef.current = [];
+    animatingRef.current = false;
+    setShuffleState(null);
+    setIsAnimating(false);
+  }, [apartments]);
+
+  useEffect(() => {
     return () => {
       timersRef.current.forEach((id) => clearTimeout(id));
       timersRef.current = [];
@@ -237,7 +245,7 @@ export function ApartmentCarousel({
               style={{ width: 'var(--carousel-card-w)' }}
               className="pointer-events-auto rounded-3xl border border-black/10 bg-white/95 p-6 text-center text-xs text-neutral-500 shadow-xl"
             >
-              No floor-plan images found in <code>src/assets/FloorPlans/</code>.
+              No apartments available for this building.
             </div>
           ) : (
             <>
@@ -302,7 +310,8 @@ export function ApartmentCarousel({
                   onClick={handleNext}
                   disabled={isAnimating || orderedApartments.length <= 1}
                   aria-label="Next apartment"
-                  className={`inline-flex items-center gap-1 rounded-full bg-[#292B2E] font-medium text-white transition hover:bg-[#1e2022] active:scale-95 disabled:opacity-40 ${
+                  style={{ backgroundColor: 'var(--brand-primary, #292B2E)' }}
+                  className={`inline-flex items-center gap-1 rounded-full font-medium text-white transition hover:opacity-90 active:scale-95 disabled:opacity-40 ${
                     metrics.compact ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'
                   }`}
                 >
