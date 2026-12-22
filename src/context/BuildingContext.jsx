@@ -62,6 +62,7 @@ export function BuildingProvider({ children }) {
   const value = {
     images,
     normalizedAngle,
+    activeIndex,
     activeImage,
     hasInteracted,
     setHasInteracted,

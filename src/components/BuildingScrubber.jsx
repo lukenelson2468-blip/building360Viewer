@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ImageOff } from 'lucide-react';
 import { useBuilding } from '../context/BuildingContext';
+import { LOCATION_PINS_DATASET } from '../lib/locationPins';
 import { DragPrompt } from './DragPrompt';
 import { IsolatedBuildingView } from './IsolatedBuildingView';
+import { LocationPins } from './LocationPins';
 
 export function BuildingScrubber({
   viewMode = 'landscape',
@@ -11,28 +13,141 @@ export function BuildingScrubber({
   buildingModelUrl,
   floorModels,
   buildingResetTrigger = 0,
-  onBuildingAzimuthChange
+  onBuildingAzimuthChange,
+  pinDataset = LOCATION_PINS_DATASET,
+  pinsVisible = true,
+  visibleCategories,
+  selectedPinId = null,
+  onSelectPin,
+  buildings = [],
+  onNavigateToBuilding,
+  onOpenApartmentsForBuilding
 }) {
   const {
     images,
+    activeIndex,
     activeImage,
     hasInteracted,
     setHasInteracted,
     scrubByPixels
   } = useBuilding();
 
+  const mainRef = useRef(null);
+  const imgRef = useRef(null);
+  const measureRafRef = useRef(null);
+  const [scrubberSize, setScrubberSize] = useState({ width: 0, height: 0 });
+  const [displayedFrame, setDisplayedFrame] = useState(() => ({
+    index: activeIndex,
+    width: pinDataset?.imageWidth || 1920,
+    height: pinDataset?.imageHeight || 1080
+  }));
+
   const [isDragging, setIsDragging] = useState(false);
   const [hasActivatedBuilding, setHasActivatedBuilding] = useState(
     () => viewMode === 'building'
   );
-  const dragStateRef = useRef({ active: false, pointerId: null, lastX: 0 });
+  const dragStateRef = useRef({
+    active: false,
+    pointerId: null,
+    startX: 0,
+    startY: 0,
+    lastX: 0,
+    captured: false,
+    startedOnPin: false
+  });
   const preloadedRefs = useRef([]);
+
+  const updateScrubberBounds = useCallback(() => {
+    const el = mainRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    setScrubberSize((prev) => {
+      if (Math.abs(prev.width - rect.width) < 0.5 && Math.abs(prev.height - rect.height) < 0.5) {
+        return prev;
+      }
+      return { width: rect.width, height: rect.height };
+    });
+  }, []);
+
+  const scheduleBoundsMeasure = useCallback(() => {
+    if (measureRafRef.current) {
+      cancelAnimationFrame(measureRafRef.current);
+    }
+    measureRafRef.current = requestAnimationFrame(() => {
+      measureRafRef.current = null;
+      updateScrubberBounds();
+    });
+  }, [updateScrubberBounds]);
 
   useEffect(() => {
     if (viewMode === 'building') {
       setHasActivatedBuilding(true);
     }
   }, [viewMode]);
+
+  useEffect(() => {
+    if (viewMode === 'building' || images.length === 0) return undefined;
+
+    updateScrubberBounds();
+    const el = mainRef.current;
+    let observer = null;
+
+    if (el && typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(scheduleBoundsMeasure);
+      observer.observe(el);
+    }
+
+    window.addEventListener('resize', scheduleBoundsMeasure, { passive: true });
+    window.addEventListener('orientationchange', scheduleBoundsMeasure, { passive: true });
+    document.addEventListener('fullscreenchange', scheduleBoundsMeasure);
+    document.addEventListener('webkitfullscreenchange', scheduleBoundsMeasure);
+
+    return () => {
+      if (observer) observer.disconnect();
+      window.removeEventListener('resize', scheduleBoundsMeasure);
+      window.removeEventListener('orientationchange', scheduleBoundsMeasure);
+      document.removeEventListener('fullscreenchange', scheduleBoundsMeasure);
+      document.removeEventListener('webkitfullscreenchange', scheduleBoundsMeasure);
+      if (measureRafRef.current) {
+        cancelAnimationFrame(measureRafRef.current);
+        measureRafRef.current = null;
+      }
+    };
+  }, [viewMode, images.length, updateScrubberBounds, scheduleBoundsMeasure]);
+
+  // Synchronize displayedFrame immediately when cached image is already complete on render
+  useLayoutEffect(() => {
+    if (viewMode === 'building') return;
+    const imgEl = imgRef.current;
+    if (imgEl && imgEl.complete && imgEl.naturalWidth > 0) {
+      setDisplayedFrame((prev) => {
+        if (
+          prev.index === activeIndex &&
+          prev.width === imgEl.naturalWidth &&
+          prev.height === imgEl.naturalHeight
+        ) {
+          return prev;
+        }
+        return {
+          index: activeIndex,
+          width: imgEl.naturalWidth,
+          height: imgEl.naturalHeight
+        };
+      });
+    }
+  }, [activeIndex, activeImage?.src, viewMode]);
+
+  const handleImageLoad = (e) => {
+    const imgEl = e.currentTarget;
+    const loadedIndex = Number(imgEl.dataset.frameIndex);
+    if (!Number.isInteger(loadedIndex) || imgEl.naturalWidth <= 0) return;
+
+    setDisplayedFrame({
+      index: loadedIndex,
+      width: imgEl.naturalWidth,
+      height: imgEl.naturalHeight
+    });
+  };
 
   useEffect(() => {
     preloadedRefs.current = images.map((item) => {
@@ -45,25 +160,49 @@ export function BuildingScrubber({
 
   const handlePointerDown = (e) => {
     if (!enable360 || images.length === 0) return;
-    if (e.target.closest('button')) return;
+    if (e.target.closest('[data-no-scrub="true"]')) return;
+
+    const startedOnPin = Boolean(e.target.closest('[data-pin-trigger="true"]'));
 
     dragStateRef.current = {
       active: true,
       pointerId: e.pointerId,
-      lastX: e.clientX
+      startX: e.clientX,
+      startY: e.clientY,
+      lastX: e.clientX,
+      captured: false,
+      startedOnPin
     };
-    setIsDragging(true);
 
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // Ignore synthetic events where pointer capture is unavailable
+    if (!startedOnPin) {
+      setIsDragging(true);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        dragStateRef.current.captured = true;
+      } catch {
+        // Ignore synthetic events where pointer capture is unavailable
+      }
     }
   };
 
   const handlePointerMove = (e) => {
     const drag = dragStateRef.current;
     if (!drag.active || drag.pointerId !== e.pointerId) return;
+
+    if (drag.startedOnPin && !drag.captured) {
+      const dist = Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY);
+      if (dist <= 6) {
+        return;
+      }
+      setIsDragging(true);
+      drag.lastX = e.clientX;
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag.captured = true;
+      } catch {
+        // Ignore synthetic events
+      }
+    }
 
     const deltaX = e.clientX - drag.lastX;
     drag.lastX = e.clientX;
@@ -80,7 +219,15 @@ export function BuildingScrubber({
     const drag = dragStateRef.current;
     if (!drag.active || drag.pointerId !== e.pointerId) return;
 
-    dragStateRef.current = { active: false, pointerId: null, lastX: 0 };
+    dragStateRef.current = {
+      active: false,
+      pointerId: null,
+      startX: 0,
+      startY: 0,
+      lastX: 0,
+      captured: false,
+      startedOnPin: false
+    };
     setIsDragging(false);
   };
 
@@ -122,6 +269,7 @@ export function BuildingScrubber({
           </main>
         ) : (
           <main
+            ref={mainRef}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={endDrag}
@@ -139,13 +287,33 @@ export function BuildingScrubber({
 
             {activeImage && (
               <img
+                ref={imgRef}
                 src={activeImage.src}
+                data-frame-index={activeIndex}
+                onLoad={handleImageLoad}
                 alt="Building exterior view"
                 draggable={false}
                 decoding="sync"
                 className="pointer-events-none h-full w-full object-contain"
               />
             )}
+
+            <LocationPins
+              pinDataset={pinDataset}
+              frameIndex={displayedFrame.index}
+              visible={pinsVisible}
+              visibleCategories={visibleCategories}
+              selectedPinId={selectedPinId}
+              onSelectPin={onSelectPin}
+              containerSize={scrubberSize}
+              imageDimensions={{
+                width: displayedFrame.width,
+                height: displayedFrame.height
+              }}
+              buildings={buildings}
+              onNavigateToBuilding={onNavigateToBuilding}
+              onOpenApartmentsForBuilding={onOpenApartmentsForBuilding}
+            />
           </main>
         ))}
     </div>

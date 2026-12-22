@@ -10,6 +10,7 @@ import { CompassOverlay } from './CompassOverlay';
 import { BottomControls } from './BottomControls';
 import { ApartmentCarousel } from './ApartmentCarousel';
 import { FullscreenOnboarding } from './FullscreenOnboarding';
+import { CATEGORY_CONFIG, LOCATION_PINS_DATASET } from '../lib/locationPins';
 
 const ONBOARDING_DISMISSED_KEY = 'fullscreen_onboarding_dismissed';
 
@@ -31,6 +32,11 @@ export function ViewerLayout({ projectId }) {
   const [showRotateHint, setShowRotateHint] = useState(false);
   const [buildingResetTrigger, setBuildingResetTrigger] = useState(0);
   const [buildingAzimuth, setBuildingAzimuth] = useState(0);
+  const [pinsVisible, setPinsVisible] = useState(true);
+  const [visibleCategories, setVisibleCategories] = useState(
+    () => new Set(Object.keys(CATEGORY_CONFIG))
+  );
+  const [selectedPinId, setSelectedPinId] = useState(null);
   const [viewerSize, setViewerSize] = useState(() => ({
     width: typeof window !== 'undefined' ? window.innerWidth : 1024,
     height: typeof window !== 'undefined' ? window.innerHeight : 720
@@ -100,6 +106,38 @@ export function ViewerLayout({ projectId }) {
     [apartments, selectedApartmentId]
   );
 
+  const availablePinCategories = useMemo(() => {
+    const seen = new Set();
+    for (const pin of LOCATION_PINS_DATASET.pins) {
+      if (pin.enabled) {
+        seen.add(pin.category);
+      }
+    }
+    return Array.from(seen);
+  }, []);
+
+  useEffect(() => {
+    if (viewMode !== 'landscape' || !pinsVisible) {
+      setSelectedPinId(null);
+    }
+  }, [viewMode, pinsVisible]);
+
+  const handleTogglePinCategory = useCallback((category) => {
+    setVisibleCategories((prev) => {
+      const next = new Set(prev);
+      if (next.has(category)) {
+        next.delete(category);
+      } else {
+        next.add(category);
+      }
+      return next;
+    });
+  }, []);
+
+  const handleResetPinCategories = useCallback(() => {
+    setVisibleCategories(new Set(Object.keys(CATEGORY_CONFIG)));
+  }, []);
+
   // Reconcile apartment card order and clear invalid apartment selection when building/apartments change
   useEffect(() => {
     const validIds = new Set(apartments.map((apt) => apt.id));
@@ -125,6 +163,27 @@ export function ViewerLayout({ projectId }) {
       setSelectedApartmentId((prev) => (prev && nextApartmentIds.has(prev) ? prev : null));
     },
     [buildings, selectedBuildingId]
+  );
+
+  const handleNavigatePinToBuilding = useCallback(
+    (buildingId) => {
+      if (!buildingId) return;
+      handleSelectBuilding(buildingId);
+      setViewMode('building');
+      setSelectedPinId(null);
+    },
+    [handleSelectBuilding]
+  );
+
+  const handleOpenApartmentsFromPin = useCallback(
+    (buildingId) => {
+      if (buildingId) {
+        handleSelectBuilding(buildingId);
+      }
+      setIsCarouselOpen(true);
+      setSelectedPinId(null);
+    },
+    [handleSelectBuilding]
   );
 
   const scheduleMeasure = useCallback(() => {
@@ -417,6 +476,12 @@ export function ViewerLayout({ projectId }) {
                     enableBuilding={enableBuilding}
                     enableApartments={enableApartments}
                     isCompactLandscape
+                    pinsVisible={pinsVisible}
+                    onTogglePins={() => setPinsVisible((prev) => !prev)}
+                    availableCategories={availablePinCategories}
+                    visibleCategories={visibleCategories}
+                    onToggleCategory={handleTogglePinCategory}
+                    onResetCategories={handleResetPinCategories}
                   />
                 </div>
               )}
@@ -437,6 +502,12 @@ export function ViewerLayout({ projectId }) {
                   enableBuilding={enableBuilding}
                   enableApartments={enableApartments}
                   isCompactLandscape={false}
+                  pinsVisible={pinsVisible}
+                  onTogglePins={() => setPinsVisible((prev) => !prev)}
+                  availableCategories={availablePinCategories}
+                  visibleCategories={visibleCategories}
+                  onToggleCategory={handleTogglePinCategory}
+                  onResetCategories={handleResetPinCategories}
                 />
 
                 <div className="flex shrink-0 items-center justify-end md:min-w-[140px]">
@@ -465,6 +536,14 @@ export function ViewerLayout({ projectId }) {
             floorModels={selectedBuilding?.floorModels}
             buildingResetTrigger={buildingResetTrigger}
             onBuildingAzimuthChange={setBuildingAzimuth}
+            pinDataset={LOCATION_PINS_DATASET}
+            pinsVisible={pinsVisible}
+            visibleCategories={visibleCategories}
+            selectedPinId={selectedPinId}
+            onSelectPin={setSelectedPinId}
+            buildings={buildings}
+            onNavigateToBuilding={handleNavigatePinToBuilding}
+            onOpenApartmentsForBuilding={handleOpenApartmentsFromPin}
           />
 
           {enableApartments && (
