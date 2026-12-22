@@ -381,48 +381,86 @@ export function ViewerLayout({ projectId }) {
           ref={viewerRef}
           className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden"
         >
-          <div
-            className={`pointer-events-none absolute inset-x-3 z-30 flex flex-col items-center gap-2 sm:inset-x-4 ${
-              isCompactHeight
-                ? 'top-[max(0.5rem,env(safe-area-inset-top))]'
-                : 'top-[max(0.75rem,env(safe-area-inset-top))] sm:top-4'
-            }`}
-          >
-            <div className="flex w-full items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center md:min-w-[140px]">
-                <BrandingBadge branding={project.branding} projectName={project.name} />
+          {isCompactHeight ? (
+            <>
+              <div className="pointer-events-none absolute inset-x-[max(0.75rem,env(safe-area-inset-left))] right-[max(0.75rem,env(safe-area-inset-right))] top-[max(0.5rem,env(safe-area-inset-top))] z-30 flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center">
+                  <BrandingBadge branding={project.branding} projectName={project.name} />
+                </div>
+
+                {showBuildingSelector && (
+                  <div className="flex min-w-0 justify-center">
+                    <BuildingSelector
+                      buildings={buildings}
+                      selectedBuildingId={selectedBuildingId}
+                      onSelectBuilding={handleSelectBuilding}
+                    />
+                  </div>
+                )}
+
+                <div className="flex shrink-0 items-center justify-end">
+                  <CompassOverlay
+                    angle={activeCompassAngle}
+                    onResetNorth={handleResetNorth}
+                  />
+                </div>
               </div>
 
-              <TopNavigation
-                viewMode={viewMode}
-                onSelectMode={setViewMode}
-                isCarouselOpen={isCarouselOpen}
-                onToggleCarousel={() => setIsCarouselOpen((prev) => !prev)}
-                enableLandscape={enableLandscape}
-                enableBuilding={enableBuilding}
-                enableApartments={enableApartments}
-              />
+              {(enableLandscape || enableBuilding || enableApartments) && (
+                <div className="pointer-events-none absolute inset-y-0 left-[max(0.5rem,env(safe-area-inset-left))] z-30 flex items-center">
+                  <TopNavigation
+                    viewMode={viewMode}
+                    onSelectMode={setViewMode}
+                    isCarouselOpen={isCarouselOpen}
+                    onToggleCarousel={() => setIsCarouselOpen((prev) => !prev)}
+                    enableLandscape={enableLandscape}
+                    enableBuilding={enableBuilding}
+                    enableApartments={enableApartments}
+                    isCompactLandscape
+                  />
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="pointer-events-none absolute inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] z-30 flex flex-col items-center gap-2 sm:inset-x-4 sm:top-4">
+              <div className="flex w-full items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center md:min-w-[140px]">
+                  <BrandingBadge branding={project.branding} projectName={project.name} />
+                </div>
 
-              <div className="flex shrink-0 items-center justify-end md:min-w-[140px]">
-                <CompassOverlay
-                  angle={activeCompassAngle}
-                  onResetNorth={handleResetNorth}
+                <TopNavigation
+                  viewMode={viewMode}
+                  onSelectMode={setViewMode}
+                  isCarouselOpen={isCarouselOpen}
+                  onToggleCarousel={() => setIsCarouselOpen((prev) => !prev)}
+                  enableLandscape={enableLandscape}
+                  enableBuilding={enableBuilding}
+                  enableApartments={enableApartments}
+                  isCompactLandscape={false}
                 />
-              </div>
-            </div>
 
-            {showBuildingSelector && (
-              <BuildingSelector
-                buildings={buildings}
-                selectedBuildingId={selectedBuildingId}
-                onSelectBuilding={handleSelectBuilding}
-              />
-            )}
-          </div>
+                <div className="flex shrink-0 items-center justify-end md:min-w-[140px]">
+                  <CompassOverlay
+                    angle={activeCompassAngle}
+                    onResetNorth={handleResetNorth}
+                  />
+                </div>
+              </div>
+
+              {showBuildingSelector && (
+                <BuildingSelector
+                  buildings={buildings}
+                  selectedBuildingId={selectedBuildingId}
+                  onSelectBuilding={handleSelectBuilding}
+                />
+              )}
+            </div>
+          )}
 
           <BuildingScrubber
             viewMode={viewMode}
             enable360={enable360}
+            isCarouselOpen={isCarouselOpen}
             buildingModelUrl={selectedBuilding?.model?.url}
             floorModels={selectedBuilding?.floorModels}
             buildingResetTrigger={buildingResetTrigger}

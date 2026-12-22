@@ -7,6 +7,7 @@ import { IsolatedBuildingView } from './IsolatedBuildingView';
 export function BuildingScrubber({
   viewMode = 'landscape',
   enable360 = true,
+  isCarouselOpen = false,
   buildingModelUrl,
   floorModels,
   buildingResetTrigger = 0,
@@ -134,7 +135,7 @@ export function BuildingScrubber({
                   : 'cursor-grab'
             }`}
           >
-            {enable360 && <DragPrompt />}
+            {enable360 && !isCarouselOpen && <DragPrompt />}
 
             {activeImage && (
               <img

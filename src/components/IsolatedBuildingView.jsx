@@ -435,32 +435,33 @@ export function IsolatedBuildingView({
           return (
             <button
               key={floor.id}
+              type="button"
               ref={(element) => {
                 markerRefs.current[index] = element;
               }}
               onClick={() => setSelectedFloor(floor.id)}
               aria-label={floor.label}
+              aria-pressed={isSelected}
+              title={floor.label}
               className={`
+                glass-surface
                 absolute
                 -translate-x-1/2
                 -translate-y-1/2
                 pointer-events-auto
                 flex items-center justify-center
-                border border-white/40
-                backdrop-blur-sm
-                text-white
-                transition-all duration-200
+                text-white text-xs font-medium
+                transition duration-180
+                active:scale-95
                 ${
                   isTextButton
-                    ? 'rounded-md px-2.5 py-1 text-xs font-medium'
-                    : 'h-7 w-7 rounded-full text-xs font-medium'
+                    ? 'rounded-[12px] px-2.5 py-1'
+                    : 'h-7 w-7 rounded-full'
                 }
                 ${
                   isSelected
-                    ? 'border-white/90 bg-white/30 text-white shadow-lg'
-                    : isTextButton
-                      ? 'bg-transparent text-white/90 hover:bg-white/15'
-                      : 'bg-white/10 text-white/80 hover:bg-white/25'
+                    ? '!border-white/80 !bg-white/28 shadow-lg'
+                    : 'hover:!bg-white/20'
                 }
               `}
             >
@@ -487,7 +488,9 @@ export function IsolatedBuildingView({
               <button
                 type="button"
                 onClick={() => setSelectedFloor(null)}
-                className="rounded-full border border-white/20 px-3 py-1 text-xs text-white/80 transition hover:bg-white/15"
+                aria-label="Close floor view"
+                title="Close"
+                className="glass-button !min-h-[38px] !min-w-[64px] border border-white/20 px-3.5 text-xs font-medium"
               >
                 Close
               </button>

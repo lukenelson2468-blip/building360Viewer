@@ -10,14 +10,14 @@ function computeCarouselMetrics(viewerWidth, viewerHeight) {
   const isLandscapeShort = vh < 540 && vw > vh;
   const isPortraitNarrow = vw < 640 && vh >= vw;
 
-  const topReserve = isLandscapeShort ? 56 : 72;
-  const bottomReserve = isLandscapeShort ? 56 : 72;
-  const controlsReserve = isLandscapeShort ? 44 : 58;
-  const availCardH = Math.max(145, vh - topReserve - bottomReserve - controlsReserve - 12);
+  const topReserve = isLandscapeShort ? 70 : 76;
+  const bottomReserve = isLandscapeShort ? 70 : 76;
+  const controlsReserve = isLandscapeShort ? 54 : 62;
+  const availCardH = Math.max(135, vh - topReserve - bottomReserve - controlsReserve - 8);
 
   if (isLandscapeShort) {
-    const cardH = Math.min(250, Math.round(availCardH));
-    const cardW = Math.min(340, Math.max(210, Math.round(vw * 0.41)));
+    const cardH = Math.min(240, Math.round(availCardH));
+    const cardW = Math.min(340, Math.max(195, Math.round(vw * 0.4)));
     return {
       cardW,
       cardH,
@@ -33,12 +33,12 @@ function computeCarouselMetrics(viewerWidth, viewerHeight) {
   }
 
   if (isPortraitNarrow) {
-    const cardW = Math.min(330, Math.max(215, Math.round(vw - 74)));
+    const cardW = Math.min(330, Math.max(205, Math.round(vw - 84)));
     const cardH = Math.min(340, Math.max(210, Math.round(availCardH * 0.72)));
     return {
       cardW,
       cardH,
-      padRight: 30,
+      padRight: 28,
       compact: cardH < 250,
       peeks: [
         { x: 0, y: 0, scale: 1, z: 30, opacity: 1 },
@@ -283,8 +283,8 @@ export function ApartmentCarousel({
 
               {/* Deck Controls */}
               <div
-                className={`pointer-events-auto flex items-center gap-1.5 rounded-full border border-black/10 bg-white/95 shadow-[0_6px_20px_rgba(0,0,0,0.12)] backdrop-blur-md ${
-                  metrics.compact ? 'mt-2.5 p-1' : 'mt-4 gap-2 p-1.5'
+                className={`glass-toolbar pointer-events-auto ${
+                  metrics.compact ? 'mt-2.5' : 'mt-4'
                 }`}
               >
                 <button
@@ -292,15 +292,18 @@ export function ApartmentCarousel({
                   onClick={handlePrev}
                   disabled={isAnimating || orderedApartments.length <= 1}
                   aria-label="Previous apartment"
-                  className={`inline-flex items-center gap-1 rounded-full bg-white font-medium text-[#292B2E] transition hover:bg-black/5 active:scale-95 disabled:opacity-40 ${
-                    metrics.compact ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'
+                  title="Previous apartment"
+                  className={`glass-button gap-1 font-medium ${
+                    metrics.compact
+                      ? 'min-h-[40px] px-2.5 py-1 text-[11px]'
+                      : 'px-3 py-1.5 text-xs'
                   }`}
                 >
-                  <ChevronLeft className="h-3.5 w-3.5" />
+                  <ChevronLeft className="h-5 w-5 text-white" aria-hidden="true" />
                   <span>Prev</span>
                 </button>
 
-                <span className="min-w-[42px] text-center font-mono text-[11px] font-semibold text-neutral-500 sm:min-w-[46px] sm:text-xs">
+                <span className="min-w-[44px] px-1 text-center font-mono text-[11px] font-semibold text-white/85 sm:min-w-[48px] sm:text-xs">
                   {String(frontOriginalIndex + 1).padStart(2, '0')} /{' '}
                   {String(apartments.length).padStart(2, '0')}
                 </span>
@@ -310,13 +313,15 @@ export function ApartmentCarousel({
                   onClick={handleNext}
                   disabled={isAnimating || orderedApartments.length <= 1}
                   aria-label="Next apartment"
-                  style={{ backgroundColor: 'var(--brand-primary, #292B2E)' }}
-                  className={`inline-flex items-center gap-1 rounded-full font-medium text-white transition hover:opacity-90 active:scale-95 disabled:opacity-40 ${
-                    metrics.compact ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'
+                  title="Next apartment"
+                  className={`glass-button gap-1 font-medium ${
+                    metrics.compact
+                      ? 'min-h-[40px] px-2.5 py-1 text-[11px]'
+                      : 'px-3 py-1.5 text-xs'
                   }`}
                 >
                   <span>Next</span>
-                  <ChevronRight className="h-3.5 w-3.5" />
+                  <ChevronRight className="h-5 w-5 text-white" aria-hidden="true" />
                 </button>
               </div>
             </>
