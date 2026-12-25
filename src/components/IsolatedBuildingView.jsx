@@ -5,7 +5,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { EXRLoader } from 'three/examples/jsm/loaders/EXRLoader.js';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { Loader2, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { BUILDING_HDRI_ASSET } from '../lib/imageSequences';
 
 /**
@@ -142,9 +142,22 @@ export function IsolatedBuildingView({
 }) {
   const containerRef = useRef(null);
 
-  const [loadingText, setLoadingText] = useState('Loading 3D building…');
+  const [loadProgress, setLoadProgress] = useState(0);
+  const [loadMode, setLoadMode] = useState('pending'); // 'pending' | 'determinate' | 'indeterminate'
   const [isLoading, setIsLoading] = useState(true);
+  const [showLoadingOverlay, setShowLoadingOverlay] = useState(true);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (isLoading) {
+      setShowLoadingOverlay(true);
+      return undefined;
+    }
+    const timer = window.setTimeout(() => {
+      setShowLoadingOverlay(false);
+    }, 320);
+    return () => window.clearTimeout(timer);
+  }, [isLoading]);
 
   const [internalSelectedFloor, setInternalSelectedFloor] = useState(null);
   const isControlledFloor = controlledSelectedFloor !== undefined;
@@ -335,13 +348,142 @@ export function IsolatedBuildingView({
     }
 
     setIsLoading(true);
-    setLoadingText('Loading 3D building…');
+    setShowLoadingOverlay(true);
+    setLoadProgress(0);
+    setLoadMode('pending');
     setError('');
 
     let disposed = false;
     let rafId = null;
     let loadedModel = null;
     let sceneDirty = true;
+    let finishTimerId = null;
+    let finishRafId = null;
+    let indeterminateTimerId = null;
+
+    const hdriNeeded = Boolean(BUILDING_HDRI_ASSET?.url);
+    const loadState = {
+      gltfLoaded: 0,
+      gltfTotal: 0,
+      gltfDone: false,
+      hdriLoaded: 0,
+      hdriTotal: 0,
+      hdriDone: !hdriNeeded,
+      hdriEnvReady: !hdriNeeded,
+      hasDeterminate: false,
+      lastReportedPct: -1,
+      finishing: false
+    };
+
+    indeterminateTimerId = window.setTimeout(() => {
+      if (disposed || loadState.finishing || loadState.hasDeterminate) return;
+      setLoadMode('indeterminate');
+    }, 350);
+
+    const scheduleFinishLoading = () => {
+      if (disposed || loadState.finishing) return;
+      loadState.finishing = true;
+      if (indeterminateTimerId !== null) {
+        window.clearTimeout(indeterminateTimerId);
+        indeterminateTimerId = null;
+      }
+
+      if (loadState.hasDeterminate) {
+        loadState.lastReportedPct = 100;
+        setLoadProgress(100);
+        setLoadMode('determinate');
+      } else {
+        setLoadProgress(100);
+        setLoadMode('done-indeterminate');
+      }
+
+      // Render the initial ready frame behind the overlay before fading it out
+      finishRafId = requestAnimationFrame(() => {
+        if (disposed) return;
+        if (isActiveRef.current) {
+          updateMarkersFnRef.current?.();
+          renderer.render(scene, camera);
+          sceneDirty = false;
+        }
+        finishTimerId = window.setTimeout(() => {
+          if (disposed) return;
+          setIsLoading(false);
+        }, 160);
+      });
+    };
+
+    const syncLoadProgress = () => {
+      if (disposed || loadState.finishing) return;
+
+      if (loadState.gltfDone && loadState.hdriEnvReady) {
+        scheduleFinishLoading();
+        return;
+      }
+
+      // Wait until the primary building asset has a known total size before computing a percentage
+      if (!loadState.gltfDone && loadState.gltfTotal <= 0) {
+        if (loadState.gltfLoaded > 0 && !loadState.hasDeterminate) {
+          if (indeterminateTimerId !== null) {
+            window.clearTimeout(indeterminateTimerId);
+            indeterminateTimerId = null;
+          }
+          setLoadMode('indeterminate');
+        }
+        return;
+      }
+
+      // If GLTF finished without a known total and HDRI also lacks a known total, stay indeterminate
+      if (loadState.gltfDone && loadState.gltfTotal <= 0) {
+        if (hdriNeeded && !loadState.hdriDone && loadState.hdriTotal <= 0) {
+          if (!loadState.hasDeterminate) {
+            setLoadMode('indeterminate');
+          }
+          return;
+        }
+      }
+
+      const gltfTotal = loadState.gltfTotal > 0 ? loadState.gltfTotal : 0;
+      const gltfLoaded = loadState.gltfDone
+        ? gltfTotal
+        : Math.min(loadState.gltfLoaded, gltfTotal);
+
+      const hdriTotal = hdriNeeded && loadState.hdriTotal > 0 ? loadState.hdriTotal : 0;
+      const hdriLoaded = !hdriNeeded || hdriTotal <= 0
+        ? 0
+        : loadState.hdriDone
+          ? hdriTotal
+          : Math.min(loadState.hdriLoaded, hdriTotal);
+
+      const effectiveTotal = gltfTotal + hdriTotal;
+      if (effectiveTotal <= 0) {
+        if (!loadState.hasDeterminate) {
+          setLoadMode('indeterminate');
+        }
+        return;
+      }
+
+      const effectiveLoaded = gltfLoaded + hdriLoaded;
+      const rawPct = Math.round((effectiveLoaded / effectiveTotal) * 100);
+      const clampedPct = Math.min(99, Math.max(0, rawPct));
+      const monotonicPct =
+        loadState.lastReportedPct >= 0
+          ? Math.max(loadState.lastReportedPct, clampedPct)
+          : clampedPct;
+
+      if (!loadState.hasDeterminate) {
+        loadState.hasDeterminate = true;
+        if (indeterminateTimerId !== null) {
+          window.clearTimeout(indeterminateTimerId);
+          indeterminateTimerId = null;
+        }
+        setLoadMode('determinate');
+      }
+
+      if (monotonicPct !== loadState.lastReportedPct) {
+        loadState.lastReportedPct = monotonicPct;
+        setLoadProgress(monotonicPct);
+      }
+    };
     const markSceneDirty = () => {
       sceneDirty = true;
     };
@@ -397,6 +539,10 @@ export function IsolatedBuildingView({
             hdriTexture.dispose();
             return;
           }
+          loadState.hdriDone = true;
+          if (loadState.hdriTotal > 0 && loadState.hdriLoaded < loadState.hdriTotal) {
+            loadState.hdriLoaded = loadState.hdriTotal;
+          }
           hdriTexture.mapping = THREE.EquirectangularReflectionMapping;
           const hdriEnvTarget = pmremGenerator.fromEquirectangular(hdriTexture);
           hdriTexture.dispose();
@@ -414,11 +560,24 @@ export function IsolatedBuildingView({
           }
 
           previousTarget?.dispose();
+          loadState.hdriEnvReady = true;
           markSceneDirty();
+          syncLoadProgress();
         },
-        undefined,
+        (progressEvent) => {
+          if (disposed) return;
+          loadState.hdriLoaded = progressEvent.loaded || 0;
+          if (progressEvent.lengthComputable && progressEvent.total > 0) {
+            loadState.hdriTotal = progressEvent.total;
+          }
+          syncLoadProgress();
+        },
         () => {
+          if (disposed) return;
           // Retain neutral RoomEnvironment IBL fallback gracefully if HDRI fails
+          loadState.hdriDone = true;
+          loadState.hdriEnvReady = true;
+          syncLoadProgress();
         }
       );
     }
@@ -553,21 +712,37 @@ export function IsolatedBuildingView({
         buildingLoadedRef.current = true;
         onAzimuthChangeRef.current?.(0);
         markSceneDirty();
-
-        setIsLoading(false);
+        loadState.gltfDone = true;
+        if (loadState.gltfTotal > 0 && loadState.gltfLoaded < loadState.gltfTotal) {
+          loadState.gltfLoaded = loadState.gltfTotal;
+        }
+        syncLoadProgress();
       },
       (progressEvent) => {
-        if (disposed || !progressEvent.total) return;
-        const pct = Math.min(
-          99,
-          Math.round((progressEvent.loaded / progressEvent.total) * 100)
-        );
-        setLoadingText(`Loading 3D building (${pct}%)…`);
+        if (disposed) return;
+        loadState.gltfLoaded = progressEvent.loaded || 0;
+        if (progressEvent.lengthComputable && progressEvent.total > 0) {
+          loadState.gltfTotal = progressEvent.total;
+        }
+        syncLoadProgress();
       },
       () => {
         if (disposed) return;
+        if (indeterminateTimerId !== null) {
+          window.clearTimeout(indeterminateTimerId);
+          indeterminateTimerId = null;
+        }
+        if (finishTimerId !== null) {
+          window.clearTimeout(finishTimerId);
+          finishTimerId = null;
+        }
+        if (finishRafId !== null) {
+          cancelAnimationFrame(finishRafId);
+          finishRafId = null;
+        }
         setError('Failed to load building 3D model.');
         setIsLoading(false);
+        setShowLoadingOverlay(false);
       }
     );
 
@@ -698,6 +873,9 @@ export function IsolatedBuildingView({
     return () => {
       disposed = true;
       if (rafId !== null) cancelAnimationFrame(rafId);
+      if (finishRafId !== null) cancelAnimationFrame(finishRafId);
+      if (finishTimerId !== null) window.clearTimeout(finishTimerId);
+      if (indeterminateTimerId !== null) window.clearTimeout(indeterminateTimerId);
 
       resizeObserver.disconnect();
       updateMarkersFnRef.current = null;
@@ -842,12 +1020,39 @@ export function IsolatedBuildingView({
         </div>
       </div>
 
-      {/* Loading overlay */}
-      {isLoading && (
-        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-black/75 backdrop-blur-sm">
-          <div className="flex items-center gap-2.5 rounded-full border border-slate-700 bg-slate-900/90 px-4 py-2 text-sm text-slate-200 shadow-xl">
-            <Loader2 className="h-4 w-4 animate-spin text-amber-400" />
-            <span>{loadingText}</span>
+      {/* Minimalist loading progress indicator */}
+      {showLoadingOverlay && !error && (
+        <div
+          data-loading={isLoading ? 'true' : 'false'}
+          aria-hidden={!isLoading}
+          className={`pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-black/50 transition-opacity duration-300 ease-out ${
+            isLoading ? 'opacity-100' : 'opacity-0'
+          }`}
+        >
+          <div className="w-[min(76vw,300px)] sm:w-[320px]">
+            <div className="mb-2 flex items-baseline justify-between gap-4 text-xs font-medium tracking-wide text-white/90 sm:text-[13px]">
+              <span>Loading building</span>
+              {loadMode === 'determinate' && (
+                <span className="tabular-nums text-white/80">{loadProgress}%</span>
+              )}
+            </div>
+            <div
+              role="progressbar"
+              aria-label="Loading building"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={loadMode === 'determinate' ? loadProgress : undefined}
+              className="relative h-[3px] w-full overflow-hidden rounded-full bg-white/20"
+            >
+              {loadMode === 'indeterminate' ? (
+                <div className="loading-bar-indeterminate h-full rounded-full bg-white" />
+              ) : (
+                <div
+                  className="h-full w-full origin-left rounded-full bg-white transition-transform duration-150 ease-out will-change-transform"
+                  style={{ transform: `scaleX(${loadProgress / 100})` }}
+                />
+              )}
+            </div>
           </div>
         </div>
       )}

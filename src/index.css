@@ -114,3 +114,21 @@
   outline: 2px solid rgba(255, 255, 255, 0.92);
   outline-offset: 2px;
 }
+
+@keyframes loading-indeterminate {
+  0% {
+    transform: translateX(-105%);
+  }
+  100% {
+    transform: translateX(290%);
+  }
+}
+
+.loading-bar-indeterminate {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 35%;
+  will-change: transform;
+  animation: loading-indeterminate 1.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
