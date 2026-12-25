@@ -1,9 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ImageOff, Loader2, MoveHorizontal } from 'lucide-react';
+import { useScrubberZoom } from '../hooks/useScrubberZoom';
 import {
   HIGH_SENSITIVITY_PX_PER_TURN,
   useSequencePreloader
 } from '../lib/imageSequences';
+import { DEFAULT_ZOOM_STATE } from '../utils/scrubberZoom';
+import { ZoomControls } from './ZoomControls';
 
 /**
  * Reusable 120-frame horizontal drag/swipe image-sequence scrubber.
@@ -18,7 +21,9 @@ export function ImageSequenceScrubber({
   disabled = false,
   alt = 'Interactive 360 apartment view',
   promptLabel = 'Drag to rotate floor plan',
-  className = ''
+  className = '',
+  zoomState,
+  onZoomChange
 }) {
   const [angleDeg, setAngleDeg] = useState(() => {
     if (!frames.length) return 0;
@@ -27,10 +32,28 @@ export function ImageSequenceScrubber({
   const [hasInteracted, setHasInteracted] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const [internalZoom, setInternalZoom] = useState(DEFAULT_ZOOM_STATE);
+  const [containerSize, setContainerSize] = useState({ width: 0, height: 0 });
+  const [imageDims, setImageDims] = useState({ width: 0, height: 0 });
 
+  const containerRef = useRef(null);
+  const measureRafRef = useRef(null);
   const dragStateRef = useRef({ active: false, pointerId: null, lastX: 0 });
   const imgRef = useRef(null);
   const prevSequenceKeyRef = useRef(sequenceKey);
+
+  const isControlledZoom = zoomState !== undefined;
+  const resolvedZoom = isControlledZoom ? zoomState : internalZoom;
+  const handleZoomChange = useCallback(
+    (nextZoom) => {
+      if (onZoomChange) {
+        onZoomChange(nextZoom);
+      } else {
+        setInternalZoom(nextZoom);
+      }
+    },
+    [onZoomChange]
+  );
 
   const frameCount = frames.length;
   const normalizedAngle = ((angleDeg % 360) + 360) % 360;
@@ -73,6 +96,64 @@ export function ImageSequenceScrubber({
     !disabled && frameCount > 0
   );
 
+  const updateBounds = useCallback(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    setContainerSize((prev) => {
+      if (Math.abs(prev.width - rect.width) < 0.5 && Math.abs(prev.height - rect.height) < 0.5) {
+        return prev;
+      }
+      return { width: rect.width, height: rect.height };
+    });
+  }, []);
+
+  const scheduleBoundsMeasure = useCallback(() => {
+    if (measureRafRef.current) {
+      cancelAnimationFrame(measureRafRef.current);
+    }
+    measureRafRef.current = requestAnimationFrame(() => {
+      measureRafRef.current = null;
+      updateBounds();
+    });
+  }, [updateBounds]);
+
+  useEffect(() => {
+    updateBounds();
+    const el = containerRef.current;
+    let observer = null;
+    if (el && typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(scheduleBoundsMeasure);
+      observer.observe(el);
+    }
+
+    window.addEventListener('resize', scheduleBoundsMeasure, { passive: true });
+    window.addEventListener('orientationchange', scheduleBoundsMeasure, { passive: true });
+    document.addEventListener('fullscreenchange', scheduleBoundsMeasure);
+    document.addEventListener('webkitfullscreenchange', scheduleBoundsMeasure);
+
+    return () => {
+      if (observer) observer.disconnect();
+      window.removeEventListener('resize', scheduleBoundsMeasure);
+      window.removeEventListener('orientationchange', scheduleBoundsMeasure);
+      document.removeEventListener('fullscreenchange', scheduleBoundsMeasure);
+      document.removeEventListener('webkitfullscreenchange', scheduleBoundsMeasure);
+      if (measureRafRef.current) {
+        cancelAnimationFrame(measureRafRef.current);
+        measureRafRef.current = null;
+      }
+    };
+  }, [updateBounds, scheduleBoundsMeasure]);
+
+  const zoomCtrl = useScrubberZoom({
+    zoomState: resolvedZoom,
+    onZoomChange: handleZoomChange,
+    containerRef,
+    containerSize,
+    imageDimensions: imageDims,
+    disabled: disabled || frameCount === 0
+  });
+
   // Synchronously commit cached images before paint to avoid visual lag
   useLayoutEffect(() => {
     const el = imgRef.current;
@@ -83,6 +164,11 @@ export function ImageSequenceScrubber({
         prev?.index === activeIndex
           ? prev
           : { sequenceKey, index: activeIndex, src: activeFrame.src }
+      );
+      setImageDims((prev) =>
+        prev.width === el.naturalWidth && prev.height === el.naturalHeight
+          ? prev
+          : { width: el.naturalWidth, height: el.naturalHeight }
       );
       setLoadError(false);
     }
@@ -95,10 +181,18 @@ export function ImageSequenceScrubber({
   }, []);
 
   const handlePointerDown = (e) => {
-    if (disabled || frameCount <= 1) return;
-    if (e.target.closest('button, a, input, textarea, select')) return;
+    if (disabled || frameCount === 0) return;
+    if (e.target.closest('button, a, input, textarea, select, [data-no-scrub="true"]')) return;
 
     e.stopPropagation();
+
+    const pinchResult = zoomCtrl.handlePinchPointerDown(e);
+    if (pinchResult.startedPinch) {
+      dragStateRef.current = { active: false, pointerId: null, lastX: 0 };
+      setIsDragging(false);
+    }
+    if (pinchResult.consumed) return;
+    if (frameCount <= 1) return;
 
     dragStateRef.current = {
       active: true,
@@ -115,6 +209,9 @@ export function ImageSequenceScrubber({
   };
 
   const handlePointerMove = (e) => {
+    const pinchResult = zoomCtrl.handlePinchPointerMove(e);
+    if (pinchResult.consumed) return;
+
     const drag = dragStateRef.current;
     if (!drag.active || drag.pointerId !== e.pointerId) return;
 
@@ -133,6 +230,8 @@ export function ImageSequenceScrubber({
   };
 
   const endDrag = (e) => {
+    zoomCtrl.handlePinchPointerUp(e);
+
     const drag = dragStateRef.current;
     if (!drag.active || drag.pointerId !== e.pointerId) return;
 
@@ -156,6 +255,7 @@ export function ImageSequenceScrubber({
 
   return (
     <div
+      ref={containerRef}
       role="region"
       aria-label="Interactive apartment 3D floor plan scrubber"
       data-sequence-key={sequenceKey}
@@ -172,14 +272,32 @@ export function ImageSequenceScrubber({
             : 'cursor-grab'
       } ${className}`}
     >
-      {/* Active frame loader (updates cleanly while keeping last decoded frame of same sequence visible) */}
+      {/* Persistent zoom viewport shared by all frames in this sequence */}
       {visibleSrc && !loadError ? (
-        <>
+        <div
+          data-zoom-stage={sequenceKey}
+          data-zoom-scale={zoomCtrl.scale}
+          style={{
+            transform: `translate3d(${zoomCtrl.offsetX}px, ${zoomCtrl.offsetY}px, 0) scale(${zoomCtrl.scale})`,
+            transformOrigin: 'center center'
+          }}
+          className="pointer-events-none relative flex h-full w-full items-center justify-center will-change-transform"
+        >
           {matchingDisplayedSrc && (
             <img
               src={matchingDisplayedSrc}
               alt={alt}
               draggable={false}
+              onLoad={(e) => {
+                const el = e.currentTarget;
+                if (el.naturalWidth > 0) {
+                  setImageDims((prev) =>
+                    prev.width === el.naturalWidth && prev.height === el.naturalHeight
+                      ? prev
+                      : { width: el.naturalWidth, height: el.naturalHeight }
+                  );
+                }
+              }}
               className="pointer-events-none h-full w-full select-none object-contain"
             />
           )}
@@ -191,8 +309,16 @@ export function ImageSequenceScrubber({
               aria-hidden="true"
               draggable={false}
               decoding="async"
-              onLoad={() => {
+              onLoad={(e) => {
+                const el = e.currentTarget;
                 setDisplayedFrame({ sequenceKey, index: activeIndex, src: currentSrc });
+                if (el.naturalWidth > 0) {
+                  setImageDims((prev) =>
+                    prev.width === el.naturalWidth && prev.height === el.naturalHeight
+                      ? prev
+                      : { width: el.naturalWidth, height: el.naturalHeight }
+                  );
+                }
                 setLoadError(false);
               }}
               onError={() => {
@@ -213,11 +339,24 @@ export function ImageSequenceScrubber({
               className="hidden"
             />
           )}
-        </>
+        </div>
       ) : (
         <div className="flex flex-col items-center justify-center gap-2 p-6 text-center text-white/60">
           <ImageOff className="h-7 w-7" aria-hidden="true" />
           <p className="text-xs font-medium">Unable to load floor plan frame.</p>
+        </div>
+      )}
+
+      {/* Compact frosted-glass zoom controls */}
+      {!disabled && frameCount > 0 && !loadError && (
+        <div className="pointer-events-none absolute right-2.5 top-2.5 z-20">
+          <ZoomControls
+            compact
+            scale={zoomCtrl.scale}
+            onZoomIn={zoomCtrl.zoomIn}
+            onZoomOut={zoomCtrl.zoomOut}
+            onResetZoom={zoomCtrl.resetZoom}
+          />
         </div>
       )}
 

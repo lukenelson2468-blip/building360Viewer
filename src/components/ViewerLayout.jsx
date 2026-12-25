@@ -19,6 +19,7 @@ import {
   getApartmentsByFloor,
   getApartmentTypeCards
 } from '../utils/apartmentInventory';
+import { DEFAULT_ZOOM_STATE } from '../utils/scrubberZoom';
 
 const ONBOARDING_DISMISSED_KEY = 'fullscreen_onboarding_dismissed';
 
@@ -29,8 +30,11 @@ export function ViewerLayout({ projectId }) {
   const layoutRef = useRef(null);
   const viewerRef = useRef(null);
   const measureRafRef = useRef(null);
+  const landscapeZoomActionsRef = useRef(null);
 
   const [viewMode, setViewMode] = useState('landscape');
+  const [landscapeZoom, setLandscapeZoom] = useState(DEFAULT_ZOOM_STATE);
+  const [apartmentZoomByType, setApartmentZoomByType] = useState(() => ({}));
   const [selectedBuildingId, setSelectedBuildingId] = useState(null);
   const [isCarouselOpen, setIsCarouselOpen] = useState(false);
   const [cardOrder, setCardOrder] = useState([]);
@@ -595,6 +599,26 @@ export function ViewerLayout({ projectId }) {
     }
   }, [viewMode, resetLandscapeNorth]);
 
+  const handleApartmentZoomChange = useCallback((typeKey, nextZoom) => {
+    if (!typeKey) return;
+    setApartmentZoomByType((prev) => ({
+      ...prev,
+      [typeKey]: nextZoom
+    }));
+  }, []);
+
+  const handleLandscapeZoomIn = useCallback(() => {
+    landscapeZoomActionsRef.current?.zoomIn();
+  }, []);
+
+  const handleLandscapeZoomOut = useCallback(() => {
+    landscapeZoomActionsRef.current?.zoomOut();
+  }, []);
+
+  const handleLandscapeResetZoom = useCallback(() => {
+    landscapeZoomActionsRef.current?.resetZoom();
+  }, []);
+
   const handleToggleFullscreen = useCallback(async () => {
     if (!enableFullscreen) return;
 
@@ -838,6 +862,11 @@ export function ViewerLayout({ projectId }) {
             buildings={buildings}
             onNavigateToBuilding={handleNavigatePinToBuilding}
             onOpenApartmentsForBuilding={handleOpenApartmentsFromPin}
+            landscapeZoom={landscapeZoom}
+            onLandscapeZoomChange={setLandscapeZoom}
+            landscapeZoomActionsRef={landscapeZoomActionsRef}
+            apartmentZoomByType={apartmentZoomByType}
+            onApartmentZoomChange={handleApartmentZoomChange}
           />
 
           {enableApartments && (
@@ -871,6 +900,11 @@ export function ViewerLayout({ projectId }) {
             hidden={hideBottomControlsForSheet}
             bottomOffsetPx={bottomControlsSheetOffset}
             alignEnd={viewMode === 'building' && sheetMetrics.isBottomSheet && sheetSnap === 'half'}
+            showZoomControls={viewMode === 'landscape'}
+            zoomScale={landscapeZoom.scale}
+            onZoomIn={handleLandscapeZoomIn}
+            onZoomOut={handleLandscapeZoomOut}
+            onResetZoom={handleLandscapeResetZoom}
           />
         </div>
       </div>

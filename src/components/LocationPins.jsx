@@ -1,6 +1,7 @@
 import { useMemo, useRef } from 'react';
 import { Building2, LayoutGrid, MapPin, Navigation, X } from 'lucide-react';
 import { CATEGORY_CONFIG } from '../lib/locationPins';
+import { computeDisplayedImageRect, DEFAULT_ZOOM_STATE } from '../utils/scrubberZoom';
 
 function boxesOverlap(a, b, pad = 6) {
   return !(
@@ -25,6 +26,7 @@ export function LocationPins({
   onSelectPin,
   containerSize,
   imageDimensions,
+  zoomState = DEFAULT_ZOOM_STATE,
   buildings = [],
   onNavigateToBuilding,
   onOpenApartmentsForBuilding
@@ -49,11 +51,11 @@ export function LocationPins({
       return { items: [], useBlur: true, displayedBounds: null };
     }
 
-    const scale = Math.min(cW / imgW, cH / imgH);
-    const displayedW = imgW * scale;
-    const displayedH = imgH * scale;
-    const offsetX = (cW - displayedW) / 2;
-    const offsetY = (cH - displayedH) / 2;
+    const imgRect = computeDisplayedImageRect(cW, cH, imgW, imgH, zoomState);
+    const displayedW = imgRect.width;
+    const displayedH = imgRect.height;
+    const offsetX = imgRect.left;
+    const offsetY = imgRect.top;
 
     const active = [];
     for (const pin of pinDataset.pins) {
@@ -66,6 +68,9 @@ export function LocationPins({
 
       const anchorX = offsetX + frame.x * displayedW;
       const anchorY = offsetY + frame.y * displayedH;
+      if (anchorX < -24 || anchorX > cW + 24 || anchorY < -24 || anchorY > cH + 24) {
+        continue;
+      }
       const isBuilding = pin.category === 'building' || Boolean(pin.buildingId);
       const isSelected = pin.id === selectedPinId;
 
@@ -208,7 +213,10 @@ export function LocationPins({
     containerSize?.width,
     containerSize?.height,
     imageDimensions?.width,
-    imageDimensions?.height
+    imageDimensions?.height,
+    zoomState?.scale,
+    zoomState?.offsetX,
+    zoomState?.offsetY
   ]);
 
   if (!visible || layout.items.length === 0) {

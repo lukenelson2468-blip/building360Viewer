@@ -1,4 +1,5 @@
 import { Compass, Maximize2, Minimize2, RotateCw, X } from 'lucide-react';
+import { ZoomControls } from './ZoomControls';
 
 export function BottomControls({
   onResetNorth,
@@ -12,7 +13,12 @@ export function BottomControls({
   compactHeight = false,
   hidden = false,
   bottomOffsetPx = null,
-  alignEnd = false
+  alignEnd = false,
+  showZoomControls = false,
+  zoomScale = 1,
+  onZoomIn,
+  onZoomOut,
+  onResetZoom
 }) {
   const dynamicStyle =
     typeof bottomOffsetPx === 'number'
@@ -73,43 +79,59 @@ export function BottomControls({
         </div>
       )}
 
-      <div
-        role="toolbar"
-        aria-label="Viewer controls"
-        className={`glass-toolbar ${hidden ? 'pointer-events-none' : 'pointer-events-auto'}`}
-      >
-        <button
-          type="button"
-          onClick={onResetNorth}
-          disabled={showOnboarding}
-          title="Reset North"
-          aria-label="Reset North"
-          className={`glass-button h-[44px] w-[44px] p-0 ${
-            showOnboarding ? 'opacity-30 blur-[1px]' : ''
-          }`}
+      <div className="flex items-center gap-2">
+        <div
+          role="toolbar"
+          aria-label="Viewer controls"
+          className={`glass-toolbar ${hidden ? 'pointer-events-none' : 'pointer-events-auto'}`}
         >
-          <Compass className="h-5 w-5 text-white" aria-hidden="true" />
-        </button>
-
-        {enableFullscreen && (
           <button
             type="button"
-            onClick={onToggleFullscreen}
-            title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
-            aria-label={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
-            aria-pressed={isFullscreen}
+            onClick={onResetNorth}
+            disabled={showOnboarding}
+            title="Reset North"
+            aria-label="Reset North"
             className={`glass-button h-[44px] w-[44px] p-0 ${
-              showOnboarding
-                ? 'glass-button--active ring-2 ring-white/90 shadow-[0_0_24px_rgba(255,255,255,0.65)]'
-                : ''
+              showOnboarding ? 'opacity-30 blur-[1px]' : ''
             }`}
           >
-            {isFullscreen ? (
-              <Minimize2 className="h-5 w-5 text-white" aria-hidden="true" />
-            ) : (
-              <Maximize2 className="h-5 w-5 text-white" aria-hidden="true" />
-            )}
+            <Compass className="h-5 w-5 text-white" aria-hidden="true" />
           </button>
+
+          {enableFullscreen && (
+            <button
+              type="button"
+              onClick={onToggleFullscreen}
+              title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+              aria-label={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+              aria-pressed={isFullscreen}
+              className={`glass-button h-[44px] w-[44px] p-0 ${
+                showOnboarding
+                  ? 'glass-button--active ring-2 ring-white/90 shadow-[0_0_24px_rgba(255,255,255,0.65)]'
+                  : ''
+              }`}
+            >
+              {isFullscreen ? (
+                <Minimize2 className="h-5 w-5 text-white" aria-hidden="true" />
+              ) : (
+                <Maximize2 className="h-5 w-5 text-white" aria-hidden="true" />
+              )}
+            </button>
+          )}
+        </div>
+
+        {showZoomControls && (
+          <ZoomControls
+            scale={zoomScale}
+            onZoomIn={onZoomIn}
+            onZoomOut={onZoomOut}
+            onResetZoom={onResetZoom}
+            disabled={showOnboarding || hidden}
+            compact={compactHeight}
+            className={`${hidden ? '!pointer-events-none' : ''} ${
+              showOnboarding ? 'opacity-30 blur-[1px]' : ''
+            }`}
+          />
         )}
       </div>
     </div>

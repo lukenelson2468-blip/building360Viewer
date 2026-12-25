@@ -10,6 +10,7 @@ import {
   X
 } from 'lucide-react';
 import { getApartmentMedia } from '../lib/imageSequences';
+import { DEFAULT_ZOOM_STATE } from '../utils/scrubberZoom';
 import { ImageSequenceScrubber } from './ImageSequenceScrubber';
 import { ApartmentInterestForm } from './ApartmentInterestForm';
 import { STATUS_CONFIG } from './IsolatedBuildingView';
@@ -93,7 +94,9 @@ export function FloorPlanViewer({
   onSubmitEnquiry,
   sheetSnap = 'collapsed',
   onChangeSheetSnap,
-  sheetMetrics
+  sheetMetrics,
+  apartmentZoomByType,
+  onApartmentZoomChange
 }) {
   // Preserve 3D frame indices across 3D <-> 2D view switches per apartment type
   const frameIndexByTypeRef = useRef(new Map());
@@ -141,6 +144,18 @@ export function FloorPlanViewer({
   const preservedFrameIndex = media.sequenceKey
     ? frameIndexByTypeRef.current.get(media.sequenceKey) ?? 0
     : 0;
+
+  const activeApartmentZoom =
+    (media.sequenceKey && apartmentZoomByType?.[media.sequenceKey]) || DEFAULT_ZOOM_STATE;
+
+  const handleActiveApartmentZoomChange = useCallback(
+    (nextZoom) => {
+      if (media.sequenceKey) {
+        onApartmentZoomChange?.(media.sequenceKey, nextZoom);
+      }
+    },
+    [media.sequenceKey, onApartmentZoomChange]
+  );
 
   const statusMeta = selectedApartment
     ? STATUS_CONFIG[selectedApartment.availability] ?? STATUS_CONFIG.unknown
@@ -400,6 +415,8 @@ export function FloorPlanViewer({
             initialFrameIndex={preservedFrameIndex}
             onFrameIndexChange={handleFrameIndexChange}
             disabled={floorPlanViewMode !== '3d'}
+            zoomState={activeApartmentZoom}
+            onZoomChange={handleActiveApartmentZoomChange}
             alt={`${selectedApartment.type} Unit ${selectedApartment.id} 3D floor plan`}
           />
         </div>
@@ -764,6 +781,8 @@ export function FloorPlanViewer({
             media={media}
             preservedFrameIndex={preservedFrameIndex}
             onFrameIndexChange={handleFrameIndexChange}
+            zoomState={activeApartmentZoom}
+            onZoomChange={handleActiveApartmentZoomChange}
             onClose={() => onSetExpanded?.(false)}
           />
         )}
@@ -928,6 +947,8 @@ function ExpandedLightbox({
   media,
   preservedFrameIndex,
   onFrameIndexChange,
+  zoomState,
+  onZoomChange,
   onClose
 }) {
   return (
@@ -979,6 +1000,8 @@ function ExpandedLightbox({
               frames={media.frames}
               initialFrameIndex={preservedFrameIndex}
               onFrameIndexChange={onFrameIndexChange}
+              zoomState={zoomState}
+              onZoomChange={onZoomChange}
               alt={`${selectedApartment.type} Unit ${selectedApartment.id} expanded 3D floor plan`}
             />
           ) : (

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ImageOff } from 'lucide-react';
 import { useBuilding } from '../context/BuildingContext';
+import { useScrubberZoom } from '../hooks/useScrubberZoom';
 import { getApartmentMedia, useSequencePreloader } from '../lib/imageSequences';
 import { LOCATION_PINS_DATASET } from '../lib/locationPins';
+import { DEFAULT_ZOOM_STATE } from '../utils/scrubberZoom';
 import { DragPrompt } from './DragPrompt';
 import { FloorPlanViewer } from './FloorPlanViewer';
 import { IsolatedBuildingView } from './IsolatedBuildingView';
@@ -45,7 +47,12 @@ export function BuildingScrubber({
   onSelectPin,
   buildings = [],
   onNavigateToBuilding,
-  onOpenApartmentsForBuilding
+  onOpenApartmentsForBuilding,
+  landscapeZoom = DEFAULT_ZOOM_STATE,
+  onLandscapeZoomChange,
+  landscapeZoomActionsRef,
+  apartmentZoomByType,
+  onApartmentZoomChange
 }) {
   const {
     images,
@@ -80,6 +87,31 @@ export function BuildingScrubber({
     startedOnPin: false
   });
   const preloadedRefs = useRef([]);
+
+  const landscapeImageDims = useMemo(
+    () => ({
+      width: displayedFrame.width,
+      height: displayedFrame.height
+    }),
+    [displayedFrame.width, displayedFrame.height]
+  );
+
+  const landscapeZoomCtrl = useScrubberZoom({
+    zoomState: landscapeZoom,
+    onZoomChange: onLandscapeZoomChange,
+    containerRef: mainRef,
+    containerSize: scrubberSize,
+    imageDimensions: landscapeImageDims,
+    disabled: viewMode === 'building' || images.length === 0
+  });
+
+  if (landscapeZoomActionsRef) {
+    landscapeZoomActionsRef.current = {
+      zoomIn: landscapeZoomCtrl.zoomIn,
+      zoomOut: landscapeZoomCtrl.zoomOut,
+      resetZoom: landscapeZoomCtrl.resetZoom
+    };
+  }
 
   // Progressively warm-load the selected apartment type's sequence when the user picks
   // an apartment type or opens its floor plan (without eagerly fetching on initial page load).
@@ -199,6 +231,21 @@ export function BuildingScrubber({
     if (!enable360 || images.length === 0) return;
     if (e.target.closest('[data-no-scrub="true"]')) return;
 
+    const pinchResult = landscapeZoomCtrl.handlePinchPointerDown(e);
+    if (pinchResult.startedPinch) {
+      dragStateRef.current = {
+        active: false,
+        pointerId: null,
+        startX: 0,
+        startY: 0,
+        lastX: 0,
+        captured: false,
+        startedOnPin: false
+      };
+      setIsDragging(false);
+    }
+    if (pinchResult.consumed) return;
+
     const startedOnPin = Boolean(e.target.closest('[data-pin-trigger="true"]'));
 
     dragStateRef.current = {
@@ -223,6 +270,9 @@ export function BuildingScrubber({
   };
 
   const handlePointerMove = (e) => {
+    const pinchResult = landscapeZoomCtrl.handlePinchPointerMove(e);
+    if (pinchResult.consumed) return;
+
     const drag = dragStateRef.current;
     if (!drag.active || drag.pointerId !== e.pointerId) return;
 
@@ -253,6 +303,8 @@ export function BuildingScrubber({
   };
 
   const endDrag = (e) => {
+    landscapeZoomCtrl.handlePinchPointerUp(e);
+
     const drag = dragStateRef.current;
     if (!drag.active || drag.pointerId !== e.pointerId) return;
 
@@ -334,6 +386,8 @@ export function BuildingScrubber({
             sheetSnap={sheetSnap}
             onChangeSheetSnap={onChangeSheetSnap}
             sheetMetrics={sheetMetrics}
+            apartmentZoomByType={apartmentZoomByType}
+            onApartmentZoomChange={onApartmentZoomChange}
           />
         </main>
       )}
@@ -371,18 +425,28 @@ export function BuildingScrubber({
           >
             {enable360 && !isCarouselOpen && <DragPrompt />}
 
-            {activeImage && (
-              <img
-                ref={imgRef}
-                src={activeImage.src}
-                data-frame-index={activeIndex}
-                onLoad={handleImageLoad}
-                alt="Building exterior view"
-                draggable={false}
-                decoding="sync"
-                className="pointer-events-none h-full w-full object-contain"
-              />
-            )}
+            <div
+              data-zoom-stage="landscape"
+              data-zoom-scale={landscapeZoomCtrl.scale}
+              style={{
+                transform: `translate3d(${landscapeZoomCtrl.offsetX}px, ${landscapeZoomCtrl.offsetY}px, 0) scale(${landscapeZoomCtrl.scale})`,
+                transformOrigin: 'center center'
+              }}
+              className="pointer-events-none flex h-full w-full items-center justify-center will-change-transform"
+            >
+              {activeImage && (
+                <img
+                  ref={imgRef}
+                  src={activeImage.src}
+                  data-frame-index={activeIndex}
+                  onLoad={handleImageLoad}
+                  alt="Building exterior view"
+                  draggable={false}
+                  decoding="sync"
+                  className="pointer-events-none h-full w-full object-contain"
+                />
+              )}
+            </div>
 
             <LocationPins
               pinDataset={pinDataset}
@@ -392,10 +456,8 @@ export function BuildingScrubber({
               selectedPinId={selectedPinId}
               onSelectPin={onSelectPin}
               containerSize={scrubberSize}
-              imageDimensions={{
-                width: displayedFrame.width,
-                height: displayedFrame.height
-              }}
+              imageDimensions={landscapeImageDims}
+              zoomState={landscapeZoomCtrl.zoom}
               buildings={buildings}
               onNavigateToBuilding={onNavigateToBuilding}
               onOpenApartmentsForBuilding={onOpenApartmentsForBuilding}
