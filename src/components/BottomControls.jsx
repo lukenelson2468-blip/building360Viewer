@@ -9,15 +9,29 @@ export function BottomControls({
   onDismissOnboarding,
   showRotateHint = false,
   onDismissRotateHint,
-  compactHeight = false
+  compactHeight = false,
+  hidden = false,
+  bottomOffsetPx = null,
+  alignEnd = false
 }) {
+  const dynamicStyle =
+    typeof bottomOffsetPx === 'number'
+      ? { bottom: `calc(${bottomOffsetPx}px + env(safe-area-inset-bottom, 0px))` }
+      : undefined;
+
   return (
     <div
-      className={`pointer-events-none absolute inset-x-0 flex flex-col items-center gap-2.5 px-4 ${
-        compactHeight
-          ? 'bottom-[max(0.625rem,env(safe-area-inset-bottom))]'
-          : 'bottom-[max(1rem,env(safe-area-inset-bottom))]'
-      } ${showOnboarding ? 'z-50' : 'z-30'}`}
+      style={dynamicStyle}
+      aria-hidden={hidden}
+      className={`pointer-events-none absolute inset-x-0 flex flex-col gap-2.5 px-3 transition-[bottom,opacity] duration-200 sm:px-4 ${
+        alignEnd ? 'items-end' : 'items-center'
+      } ${
+        typeof bottomOffsetPx === 'number'
+          ? ''
+          : compactHeight
+            ? 'bottom-[max(0.625rem,env(safe-area-inset-bottom))]'
+            : 'bottom-[max(1rem,env(safe-area-inset-bottom))]'
+      } ${showOnboarding ? 'z-50' : 'z-30'} ${hidden ? 'opacity-0' : 'opacity-100'}`}
     >
       {showOnboarding && (
         <div
@@ -62,7 +76,7 @@ export function BottomControls({
       <div
         role="toolbar"
         aria-label="Viewer controls"
-        className="glass-toolbar pointer-events-auto"
+        className={`glass-toolbar ${hidden ? 'pointer-events-none' : 'pointer-events-auto'}`}
       >
         <button
           type="button"

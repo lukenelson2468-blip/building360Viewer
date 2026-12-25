@@ -10,6 +10,7 @@ import { CompassOverlay } from './CompassOverlay';
 import { BottomControls } from './BottomControls';
 import { ApartmentCarousel } from './ApartmentCarousel';
 import { FullscreenOnboarding } from './FullscreenOnboarding';
+import { computeSheetMetrics } from './FloorPlanViewer';
 import { getApartmentMedia } from '../lib/imageSequences';
 import { CATEGORY_CONFIG, LOCATION_PINS_DATASET } from '../lib/locationPins';
 import {
@@ -39,6 +40,7 @@ export function ViewerLayout({ projectId }) {
   const [floorPlanViewMode, setFloorPlanViewMode] = useState('3d');
   const [isInterestFormOpen, setIsInterestFormOpen] = useState(false);
   const [isFloorPlanExpanded, setIsFloorPlanExpanded] = useState(false);
+  const [sheetSnap, setSheetSnap] = useState('collapsed');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showRotateHint, setShowRotateHint] = useState(false);
@@ -95,6 +97,7 @@ export function ViewerLayout({ projectId }) {
     setSelectedFloor(null);
     setIsInterestFormOpen(false);
     setIsFloorPlanExpanded(false);
+    setSheetSnap('collapsed');
   }, [project]);
 
   // Reflect project name and developer branding in document title
@@ -160,11 +163,17 @@ export function ViewerLayout({ projectId }) {
     selectedApartmentId
   ]);
 
+  const sheetMetrics = useMemo(
+    () => computeSheetMetrics(viewerSize.width, viewerSize.height),
+    [viewerSize.width, viewerSize.height]
+  );
+
   const handleClearFloor = useCallback(() => {
     setSelectedFloor(null);
     setSelectedApartmentId(null);
     setIsInterestFormOpen(false);
     setIsFloorPlanExpanded(false);
+    setSheetSnap('collapsed');
   }, []);
 
   const handleSelectApartmentType = useCallback(
@@ -183,10 +192,14 @@ export function ViewerLayout({ projectId }) {
           );
           if (matchingUnit) {
             setSelectedApartmentId(matchingUnit.id);
+            setSheetSnap(sheetMetrics.canUseHalf ? 'half' : 'full');
           } else {
             setSelectedFloor(null);
             setSelectedApartmentId(null);
+            setSheetSnap('collapsed');
           }
+        } else {
+          setSheetSnap('collapsed');
         }
 
         if (getApartmentMedia(typeOrId).has3DSequence) {
@@ -201,7 +214,13 @@ export function ViewerLayout({ projectId }) {
         setSelectedApartmentId((prev) => (prev === typeOrId ? null : typeOrId));
       }
     },
-    [isCsvBuilding, enableBuilding, selectedFloor, buildingFloorApartments]
+    [
+      isCsvBuilding,
+      enableBuilding,
+      selectedFloor,
+      buildingFloorApartments,
+      sheetMetrics.canUseHalf
+    ]
   );
 
   const handleClearApartmentType = useCallback(() => {
@@ -217,6 +236,7 @@ export function ViewerLayout({ projectId }) {
       setSelectedApartmentId(nextUnitId);
       setIsInterestFormOpen(false);
       setIsFloorPlanExpanded(false);
+      setSheetSnap(sheetMetrics.canUseHalf ? 'half' : 'full');
 
       const resolvedApt = nextUnitId
         ? buildingFloorApartments.find((a) => a.id === nextUnitId)
@@ -226,7 +246,12 @@ export function ViewerLayout({ projectId }) {
         setFloorPlanViewMode('3d');
       }
     },
-    [buildingFloorApartments, selectedApartmentType, activeFloorApartment?.type]
+    [
+      buildingFloorApartments,
+      selectedApartmentType,
+      activeFloorApartment?.type,
+      sheetMetrics.canUseHalf
+    ]
   );
 
   const handleSelectFloorApartmentId = useCallback(
@@ -255,6 +280,25 @@ export function ViewerLayout({ projectId }) {
     };
   }, []);
 
+  // Auto-adapt sheet snap if rotating into a short landscape viewport while half-expanded
+  useEffect(() => {
+    if (
+      viewMode === 'building' &&
+      sheetMetrics.isBottomSheet &&
+      !sheetMetrics.canUseHalf &&
+      sheetSnap === 'half' &&
+      selectedFloor !== null
+    ) {
+      setSheetSnap('full');
+    }
+  }, [
+    viewMode,
+    sheetMetrics.isBottomSheet,
+    sheetMetrics.canUseHalf,
+    sheetSnap,
+    selectedFloor
+  ]);
+
   // Exit building view clears transient floor inspection state so reopening starts fresh
   useEffect(() => {
     if (viewMode !== 'building') {
@@ -262,10 +306,11 @@ export function ViewerLayout({ projectId }) {
       setSelectedApartmentId(null);
       setIsInterestFormOpen(false);
       setIsFloorPlanExpanded(false);
+      setSheetSnap('collapsed');
     }
   }, [viewMode]);
 
-  // Unified Escape key hierarchy: expanded overlay -> interest form -> floor panel -> exit building view
+  // Unified Escape key hierarchy: expanded overlay -> interest form -> step down sheet / clear floor -> exit building view
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
@@ -276,6 +321,14 @@ export function ViewerLayout({ projectId }) {
       }
       if (isInterestFormOpen) {
         setIsInterestFormOpen(false);
+        return;
+      }
+      if (viewMode === 'building' && sheetMetrics.isBottomSheet && sheetSnap !== 'collapsed') {
+        if (sheetSnap === 'full' && sheetMetrics.canUseHalf) {
+          setSheetSnap('half');
+        } else {
+          handleClearFloor();
+        }
         return;
       }
       if (viewMode === 'building' && selectedFloor !== null) {
@@ -293,6 +346,9 @@ export function ViewerLayout({ projectId }) {
     isFloorPlanExpanded,
     isInterestFormOpen,
     viewMode,
+    sheetMetrics.isBottomSheet,
+    sheetMetrics.canUseHalf,
+    sheetSnap,
     selectedFloor,
     handleClearFloor,
     enableLandscape,
@@ -365,6 +421,7 @@ export function ViewerLayout({ projectId }) {
       setSelectedFloor(null);
       setIsInterestFormOpen(false);
       setIsFloorPlanExpanded(false);
+      setSheetSnap('collapsed');
       setSelectedApartmentId((prev) => (prev && nextApartmentIds.has(prev) ? prev : null));
     },
     [buildings, selectedBuildingId]
@@ -621,8 +678,15 @@ export function ViewerLayout({ projectId }) {
 
   const activeCompassAngle = viewMode === 'building' ? buildingAzimuth : normalizedAngle;
   const isCompactHeight = viewerSize.height < 540 && viewerSize.width > viewerSize.height;
+  const isSheetFull = viewMode === 'building' && sheetMetrics.isBottomSheet && sheetSnap === 'full';
   const showBuildingSelector =
-    buildings.length > 1 || (viewMode === 'building' && buildings.length > 0);
+    !isSheetFull && (buildings.length > 1 || (viewMode === 'building' && buildings.length > 0));
+  const hideBottomControlsForSheet =
+    !showOnboarding && viewMode === 'building' && sheetMetrics.isBottomSheet && sheetSnap === 'full';
+  const bottomControlsSheetOffset =
+    viewMode === 'building' && sheetMetrics.isBottomSheet && !isSheetFull
+      ? (sheetSnap === 'half' ? sheetMetrics.halfPx : sheetMetrics.collapsedPx) + 8
+      : null;
 
   return (
     <div
@@ -761,6 +825,9 @@ export function ViewerLayout({ projectId }) {
             onClearApartmentType={handleClearApartmentType}
             onFloorSelect={handleFloorSelect}
             isCompactLandscape={isCompactHeight}
+            sheetSnap={sheetSnap}
+            onChangeSheetSnap={setSheetSnap}
+            sheetMetrics={sheetMetrics}
             buildingResetTrigger={buildingResetTrigger}
             onBuildingAzimuthChange={setBuildingAzimuth}
             pinDataset={LOCATION_PINS_DATASET}
@@ -801,6 +868,9 @@ export function ViewerLayout({ projectId }) {
             showRotateHint={showRotateHint}
             onDismissRotateHint={() => setShowRotateHint(false)}
             compactHeight={isCompactHeight}
+            hidden={hideBottomControlsForSheet}
+            bottomOffsetPx={bottomControlsSheetOffset}
+            alignEnd={viewMode === 'building' && sheetMetrics.isBottomSheet && sheetSnap === 'half'}
           />
         </div>
       </div>

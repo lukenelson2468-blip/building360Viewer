@@ -65,21 +65,19 @@ export const STATUS_CONFIG = {
  */
 export const LIGHTING_CONFIG = {
   ambientColor: 0xffffff,
-  ambientIntensity: 0.85,
-  hemiSkyColor: 0xfff8f0,
-  hemiGroundColor: 0xcbd5e1,
-  hemiIntensity: 0.8,
+  ambientIntensity: 0.95,
+  hemiSkyColor: 0xeef2ff,
+  hemiGroundColor: 0x94a3b8,
+  hemiIntensity: 0.9,
   sunColor: 0xfff4e5,
-  sunIntensity: 2.2,
+  sunIntensity: 2.35,
   fillColor: 0xe5efff,
-  fillIntensity: 0.9,
+  fillIntensity: 1.0,
   rimColor: 0xffffff,
-  rimIntensity: 0.65,
-  envIntensity: 1.1,
+  rimIntensity: 0.75,
+  envIntensity: 1.25,
   envRotationY: 0,
-  backgroundIntensity: 0.9,
-  backgroundBlurriness: 0.06,
-  toneMappingExposure: 1.0
+  toneMappingExposure: 1.08
 };
 
 function computePhysicalFloorY(floorNumber, sizeY) {
@@ -138,6 +136,7 @@ export function IsolatedBuildingView({
   onClearApartmentType,
   onFloorSelect,
   isActive = true,
+  hideOverlays = false,
   resetNorthTrigger = 0,
   onAzimuthChange
 }) {
@@ -165,6 +164,7 @@ export function IsolatedBuildingView({
   const markerDataRef = useRef([]);
   const markerRefsMap = useRef(new Map());
   const updateMarkersFnRef = useRef(null);
+  const requestRenderRef = useRef(null);
   const controlsRef = useRef(null);
   const cameraRef = useRef(null);
   const initialCameraPosRef = useRef(null);
@@ -291,7 +291,14 @@ export function IsolatedBuildingView({
     controlsRef.current.target.set(0, 0, 0);
     controlsRef.current.update();
     onAzimuthChangeRef.current?.(0);
+    requestRenderRef.current?.();
   }, [resetNorthTrigger]);
+
+  useEffect(() => {
+    if (isActive) {
+      requestRenderRef.current?.();
+    }
+  }, [isActive]);
 
   const handleFloorButtonClick = useCallback(
     (marker) => {
@@ -334,6 +341,11 @@ export function IsolatedBuildingView({
     let disposed = false;
     let rafId = null;
     let loadedModel = null;
+    let sceneDirty = true;
+    const markSceneDirty = () => {
+      sceneDirty = true;
+    };
+    requestRenderRef.current = markSceneDirty;
 
     const width = Math.max(1, container.clientWidth);
     const height = Math.max(1, container.clientHeight);
@@ -365,7 +377,6 @@ export function IsolatedBuildingView({
     pmremGenerator.compileEquirectangularShader();
     const roomEnvironment = new RoomEnvironment();
     let activeEnvTarget = pmremGenerator.fromScene(roomEnvironment, 0.04);
-    let activeHdriTexture = null;
     roomEnvironment.dispose();
     scene.environment = activeEnvTarget.texture;
     if ('environmentIntensity' in scene) {
@@ -388,33 +399,22 @@ export function IsolatedBuildingView({
           }
           hdriTexture.mapping = THREE.EquirectangularReflectionMapping;
           const hdriEnvTarget = pmremGenerator.fromEquirectangular(hdriTexture);
+          hdriTexture.dispose();
 
           const previousTarget = activeEnvTarget;
-          const previousTexture = activeHdriTexture;
           activeEnvTarget = hdriEnvTarget;
-          activeHdriTexture = hdriTexture;
 
-          // Apply the loaded EXR/HDR both as PBR IBL lighting and visible 3D world environment
+          // Apply HDRI strictly as IBL lighting/reflections while keeping black scene.background
           scene.environment = hdriEnvTarget.texture;
-          scene.background = hdriTexture;
           if ('environmentIntensity' in scene) {
             scene.environmentIntensity = LIGHTING_CONFIG.envIntensity;
           }
           if (scene.environmentRotation) {
             scene.environmentRotation.set(0, LIGHTING_CONFIG.envRotationY, 0);
           }
-          if ('backgroundIntensity' in scene) {
-            scene.backgroundIntensity = LIGHTING_CONFIG.backgroundIntensity;
-          }
-          if ('backgroundBlurriness' in scene) {
-            scene.backgroundBlurriness = LIGHTING_CONFIG.backgroundBlurriness;
-          }
-          if (scene.backgroundRotation) {
-            scene.backgroundRotation.set(0, LIGHTING_CONFIG.envRotationY, 0);
-          }
 
           previousTarget?.dispose();
-          previousTexture?.dispose();
+          markSceneDirty();
         },
         undefined,
         () => {
@@ -430,6 +430,7 @@ export function IsolatedBuildingView({
     controls.target.set(0, 0, 0);
     controls.minPolarAngle = 0.15;
     controls.maxPolarAngle = Math.PI / 2 - 0.05;
+    controls.addEventListener('change', markSceneDirty);
 
     // 360-degree architectural lighting setup (single shadow-casting key light)
     const ambientFill = new THREE.AmbientLight(
@@ -551,6 +552,7 @@ export function IsolatedBuildingView({
         initialAzimuthRef.current = controls.getAzimuthalAngle();
         buildingLoadedRef.current = true;
         onAzimuthChangeRef.current?.(0);
+        markSceneDirty();
 
         setIsLoading(false);
       },
@@ -576,6 +578,7 @@ export function IsolatedBuildingView({
       camera.aspect = nextW / nextH;
       camera.updateProjectionMatrix();
       renderer.setSize(nextW, nextH);
+      markSceneDirty();
     };
 
     const resizeObserver = new ResizeObserver(handleResize);
@@ -669,19 +672,22 @@ export function IsolatedBuildingView({
       if (disposed) return;
 
       if (isActiveRef.current) {
-        controls.update();
+        const controlsMoved = controls.update();
 
-        if (buildingLoadedRef.current && onAzimuthChangeRef.current) {
-          const deg =
-            ((controls.getAzimuthalAngle() - initialAzimuthRef.current) * 180) / Math.PI;
-          if (Math.abs(deg - lastReportedDeg) >= 0.25) {
-            lastReportedDeg = deg;
-            onAzimuthChangeRef.current(deg);
+        if (sceneDirty || controlsMoved) {
+          sceneDirty = false;
+          if (buildingLoadedRef.current && onAzimuthChangeRef.current) {
+            const deg =
+              ((controls.getAzimuthalAngle() - initialAzimuthRef.current) * 180) / Math.PI;
+            if (Math.abs(deg - lastReportedDeg) >= 0.25) {
+              lastReportedDeg = deg;
+              onAzimuthChangeRef.current(deg);
+            }
           }
-        }
 
-        projectMarkerButtons();
-        renderer.render(scene, camera);
+          projectMarkerButtons();
+          renderer.render(scene, camera);
+        }
       }
 
       rafId = requestAnimationFrame(animate);
@@ -695,14 +701,14 @@ export function IsolatedBuildingView({
 
       resizeObserver.disconnect();
       updateMarkersFnRef.current = null;
+      requestRenderRef.current = null;
+      controls.removeEventListener('change', markSceneDirty);
       controlsRef.current = null;
       cameraRef.current = null;
       buildingLoadedRef.current = false;
       controls.dispose();
 
       scene.environment = null;
-      scene.background = null;
-      activeHdriTexture?.dispose();
       activeEnvTarget?.dispose();
       pmremGenerator.dispose();
 
@@ -743,7 +749,10 @@ export function IsolatedBuildingView({
       {/* Floor projection buttons keyed stably by physical floorNumber */}
       <div
         aria-label="Residential floor markers"
-        className="pointer-events-none absolute inset-0 z-10 overflow-hidden"
+        aria-hidden={hideOverlays}
+        className={`pointer-events-none absolute inset-0 z-10 overflow-hidden transition-opacity duration-200 ${
+          hideOverlays ? 'opacity-0' : 'opacity-100'
+        }`}
       >
         {visibleFloorMarkers.map((floor) => {
           const isSelected = selectedFloor === floor.floorNumber;
@@ -755,6 +764,7 @@ export function IsolatedBuildingView({
               type="button"
               data-floor-number={floor.floorNumber}
               data-availability={floor.availability}
+              tabIndex={hideOverlays ? -1 : 0}
               ref={(element) => {
                 if (element) {
                   markerRefsMap.current.set(floor.floorNumber, element);
@@ -763,7 +773,7 @@ export function IsolatedBuildingView({
                 }
               }}
               onPointerDown={(e) => e.stopPropagation()}
-              onClick={() => handleFloorButtonClick(floor)}
+              onClick={() => !hideOverlays && handleFloorButtonClick(floor)}
               aria-label={floor.ariaLabel}
               aria-pressed={isSelected}
               title={floor.ariaLabel}
@@ -776,7 +786,9 @@ export function IsolatedBuildingView({
                   ? `0 0 0 2px rgba(255,255,255,0.45), 0 4px 14px rgba(0,0,0,0.45)`
                   : `0 0 10px ${statusMeta.glowColor}, 0 2px 8px rgba(0,0,0,0.35)`
               }}
-              className="pointer-events-auto absolute hidden -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border font-semibold leading-none text-white backdrop-blur-md transition-[background-color,border-color,transform,box-shadow] duration-150 hover:scale-110 focus-visible:outline-2 focus-visible:outline-white active:scale-95"
+              className={`${
+                hideOverlays ? 'pointer-events-none' : 'pointer-events-auto'
+              } absolute hidden -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border font-semibold leading-none text-white backdrop-blur-md transition-[background-color,border-color,transform,box-shadow] duration-150 hover:scale-110 focus-visible:outline-2 focus-visible:outline-white active:scale-95`}
             >
               {floor.label}
             </button>
@@ -785,17 +797,25 @@ export function IsolatedBuildingView({
       </div>
 
       {/* Active filter chip + compact availability legend */}
-      <div className="pointer-events-none absolute bottom-[max(0.5rem,env(safe-area-inset-bottom))] left-[max(0.625rem,env(safe-area-inset-left))] z-20 flex flex-col items-start gap-2 sm:bottom-[max(1rem,env(safe-area-inset-bottom))] sm:left-[max(1rem,env(safe-area-inset-left))]">
+      <div
+        aria-hidden={hideOverlays}
+        className={`pointer-events-none absolute bottom-[max(0.5rem,env(safe-area-inset-bottom))] left-[max(0.625rem,env(safe-area-inset-left))] z-20 flex flex-col items-start gap-2 transition-opacity duration-200 sm:bottom-[max(1rem,env(safe-area-inset-bottom))] sm:left-[max(1rem,env(safe-area-inset-left))] ${
+          hideOverlays ? 'opacity-0' : 'opacity-100'
+        }`}
+      >
         {selectedApartmentType && (
           <div
             role="status"
             aria-label={`Filtered by ${selectedApartmentType}`}
-            className="glass-surface pointer-events-auto inline-flex items-center gap-2 rounded-full py-1 pl-3 pr-1.5 text-xs font-medium text-white shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
+            className={`glass-surface ${
+              hideOverlays ? 'pointer-events-none' : 'pointer-events-auto'
+            } inline-flex items-center gap-2 rounded-full py-1 pl-3 pr-1.5 text-xs font-medium text-white shadow-[0_8px_24px_rgba(0,0,0,0.35)]`}
           >
             <span>{selectedApartmentType}</span>
             <button
               type="button"
               onClick={onClearApartmentType}
+              tabIndex={hideOverlays ? -1 : 0}
               aria-label={`Clear ${selectedApartmentType} filter`}
               title="Clear apartment filter"
               className="flex h-5 w-5 items-center justify-center rounded-full bg-white/15 text-white transition duration-150 hover:bg-white/30 focus-visible:outline-2 focus-visible:outline-white"

@@ -33,6 +33,9 @@ export function BuildingScrubber({
   onClearApartmentType,
   onFloorSelect,
   isCompactLandscape = false,
+  sheetSnap = 'collapsed',
+  onChangeSheetSnap,
+  sheetMetrics,
   buildingResetTrigger = 0,
   onBuildingAzimuthChange,
   pinDataset = LOCATION_PINS_DATASET,
@@ -266,6 +269,13 @@ export function BuildingScrubber({
   };
 
   const isBuildingMode = viewMode === 'building';
+  const isBottomSheetLayout = Boolean(sheetMetrics?.isBottomSheet);
+  const settledReserveBottomPx = isBottomSheetLayout
+    ? sheetSnap === 'collapsed'
+      ? sheetMetrics.collapsedPx
+      : sheetMetrics.halfPx
+    : 0;
+  const hideBuildingOverlays = isBottomSheetLayout && sheetSnap === 'full';
 
   return (
     <div className="relative flex h-full w-full flex-1 overflow-hidden">
@@ -274,13 +284,22 @@ export function BuildingScrubber({
           aria-hidden={!isBuildingMode}
           className={`relative h-full w-full flex-1 overflow-hidden bg-black ${
             isBuildingMode
-              ? isCompactLandscape
-                ? 'flex flex-row pl-[52px]'
-                : 'flex flex-col md:flex-row'
+              ? isBottomSheetLayout
+                ? 'flex flex-col'
+                : 'flex flex-row'
               : 'hidden'
           }`}
         >
-          <div className="relative min-h-0 flex-1 overflow-hidden">
+          <div
+            style={
+              isBottomSheetLayout
+                ? { paddingBottom: `${settledReserveBottomPx}px` }
+                : undefined
+            }
+            className={`relative min-h-0 flex-1 overflow-hidden ${
+              isBottomSheetLayout && isCompactLandscape ? 'pl-[52px]' : ''
+            }`}
+          >
             <IsolatedBuildingView
               modelUrl={buildingModelUrl}
               apartments={apartments}
@@ -289,6 +308,7 @@ export function BuildingScrubber({
               onClearApartmentType={onClearApartmentType}
               onFloorSelect={onFloorSelect}
               isActive={isBuildingMode}
+              hideOverlays={hideBuildingOverlays}
               resetNorthTrigger={buildingResetTrigger}
               onAzimuthChange={onBuildingAzimuthChange}
             />
@@ -311,7 +331,9 @@ export function BuildingScrubber({
             onSetExpanded={onSetFloorPlanExpanded}
             onFeaturesClick={onFeaturesClick}
             onSubmitEnquiry={onSubmitEnquiry}
-            isCompactLandscape={isCompactLandscape}
+            sheetSnap={sheetSnap}
+            onChangeSheetSnap={onChangeSheetSnap}
+            sheetMetrics={sheetMetrics}
           />
         </main>
       )}
