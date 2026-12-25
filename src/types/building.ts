@@ -6,6 +6,7 @@ export interface Building {
   projectId: string;
   name: string;
   description?: string;
+  inventorySource?: 'creasent-csv';
   model?: MediaAsset;
   floorModels?: Record<number, MediaAsset>;
   apartments: Apartment[];

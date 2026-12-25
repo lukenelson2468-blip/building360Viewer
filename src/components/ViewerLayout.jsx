@@ -10,7 +10,14 @@ import { CompassOverlay } from './CompassOverlay';
 import { BottomControls } from './BottomControls';
 import { ApartmentCarousel } from './ApartmentCarousel';
 import { FullscreenOnboarding } from './FullscreenOnboarding';
+import { getApartmentMedia } from '../lib/imageSequences';
 import { CATEGORY_CONFIG, LOCATION_PINS_DATASET } from '../lib/locationPins';
+import {
+  getAllApartments,
+  getApartmentByFloorAndType,
+  getApartmentsByFloor,
+  getApartmentTypeCards
+} from '../utils/apartmentInventory';
 
 const ONBOARDING_DISMISSED_KEY = 'fullscreen_onboarding_dismissed';
 
@@ -26,7 +33,12 @@ export function ViewerLayout({ projectId }) {
   const [selectedBuildingId, setSelectedBuildingId] = useState(null);
   const [isCarouselOpen, setIsCarouselOpen] = useState(false);
   const [cardOrder, setCardOrder] = useState([]);
+  const [selectedApartmentType, setSelectedApartmentType] = useState(null);
+  const [selectedFloor, setSelectedFloor] = useState(null);
   const [selectedApartmentId, setSelectedApartmentId] = useState(null);
+  const [floorPlanViewMode, setFloorPlanViewMode] = useState('3d');
+  const [isInterestFormOpen, setIsInterestFormOpen] = useState(false);
+  const [isFloorPlanExpanded, setIsFloorPlanExpanded] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
   const [showRotateHint, setShowRotateHint] = useState(false);
@@ -78,7 +90,11 @@ export function ViewerLayout({ projectId }) {
       return project.buildings[0]?.id ?? null;
     });
 
+    setSelectedApartmentType(null);
     setSelectedApartmentId(null);
+    setSelectedFloor(null);
+    setIsInterestFormOpen(false);
+    setIsFloorPlanExpanded(false);
   }, [project]);
 
   // Reflect project name and developer branding in document title
@@ -96,15 +112,192 @@ export function ViewerLayout({ projectId }) {
     [buildings, selectedBuildingId]
   );
 
-  const apartments = useMemo(
-    () => selectedBuilding?.apartments ?? [],
-    [selectedBuilding]
+  const isCsvBuilding = selectedBuilding?.inventorySource === 'creasent-csv';
+
+  const buildingFloorApartments = useMemo(() => {
+    if (isCsvBuilding) {
+      return getAllApartments();
+    }
+    return selectedBuilding?.apartments ?? [];
+  }, [isCsvBuilding, selectedBuilding]);
+
+  const apartments = useMemo(() => {
+    if (isCsvBuilding) {
+      return getApartmentTypeCards(
+        buildingFloorApartments,
+        selectedBuilding?.id ?? 'bldg-hero-tower'
+      );
+    }
+    return selectedBuilding?.apartments ?? [];
+  }, [isCsvBuilding, buildingFloorApartments, selectedBuilding]);
+
+  const floorApartments = useMemo(() => {
+    if (selectedFloor === null) return [];
+    return getApartmentsByFloor(selectedFloor, buildingFloorApartments);
+  }, [selectedFloor, buildingFloorApartments]);
+
+  const activeFloorApartment = useMemo(() => {
+    if (!selectedApartmentId || !isCsvBuilding) return null;
+    return (
+      buildingFloorApartments.find((apt) => apt.id === selectedApartmentId) ?? null
+    );
+  }, [selectedApartmentId, isCsvBuilding, buildingFloorApartments]);
+
+  const selectedApartment = useMemo(() => {
+    if (isCsvBuilding) {
+      return (
+        activeFloorApartment ??
+        apartments.find((apt) => apt.id === selectedApartmentType) ??
+        null
+      );
+    }
+    return apartments.find((apt) => apt.id === selectedApartmentId) ?? null;
+  }, [
+    isCsvBuilding,
+    activeFloorApartment,
+    apartments,
+    selectedApartmentType,
+    selectedApartmentId
+  ]);
+
+  const handleClearFloor = useCallback(() => {
+    setSelectedFloor(null);
+    setSelectedApartmentId(null);
+    setIsInterestFormOpen(false);
+    setIsFloorPlanExpanded(false);
+  }, []);
+
+  const handleSelectApartmentType = useCallback(
+    (typeOrId) => {
+      if (!typeOrId) return;
+      if (isCsvBuilding) {
+        setSelectedApartmentType(typeOrId);
+        setIsInterestFormOpen(false);
+        setIsFloorPlanExpanded(false);
+
+        if (selectedFloor !== null) {
+          const matchingUnit = getApartmentByFloorAndType(
+            selectedFloor,
+            typeOrId,
+            buildingFloorApartments
+          );
+          if (matchingUnit) {
+            setSelectedApartmentId(matchingUnit.id);
+          } else {
+            setSelectedFloor(null);
+            setSelectedApartmentId(null);
+          }
+        }
+
+        if (getApartmentMedia(typeOrId).has3DSequence) {
+          setFloorPlanViewMode('3d');
+        }
+
+        if (enableBuilding) {
+          setViewMode('building');
+        }
+        setIsCarouselOpen(false);
+      } else {
+        setSelectedApartmentId((prev) => (prev === typeOrId ? null : typeOrId));
+      }
+    },
+    [isCsvBuilding, enableBuilding, selectedFloor, buildingFloorApartments]
   );
 
-  const selectedApartment = useMemo(
-    () => apartments.find((apt) => apt.id === selectedApartmentId) ?? null,
-    [apartments, selectedApartmentId]
+  const handleClearApartmentType = useCallback(() => {
+    setSelectedApartmentType(null);
+  }, []);
+
+  const handleFloorSelect = useCallback(
+    (payload) => {
+      const nextFloor = payload?.floorNumber ?? null;
+      const nextUnitId = payload?.apartmentId ?? null;
+
+      setSelectedFloor(nextFloor);
+      setSelectedApartmentId(nextUnitId);
+      setIsInterestFormOpen(false);
+      setIsFloorPlanExpanded(false);
+
+      const resolvedApt = nextUnitId
+        ? buildingFloorApartments.find((a) => a.id === nextUnitId)
+        : null;
+      const nextMediaType = resolvedApt?.type ?? selectedApartmentType;
+      if (nextMediaType && resolvedApt?.type !== activeFloorApartment?.type) {
+        setFloorPlanViewMode('3d');
+      }
+    },
+    [buildingFloorApartments, selectedApartmentType, activeFloorApartment?.type]
   );
+
+  const handleSelectFloorApartmentId = useCallback(
+    (unitId) => {
+      setSelectedApartmentId(unitId);
+      setIsInterestFormOpen(false);
+      const nextApt = buildingFloorApartments.find((a) => a.id === unitId);
+      if (nextApt && getApartmentMedia(nextApt.type).has3DSequence) {
+        setFloorPlanViewMode('3d');
+      }
+    },
+    [buildingFloorApartments]
+  );
+
+  // Reserved extension point for future Features UI without adding placeholder modals today
+  const handleFeaturesClick = useCallback((_apartment) => {
+    // Future hook: open apartment features drawer/details when assets are available
+  }, []);
+
+  // Dedicated CRM / backend integration hook (returns undelivered status until wired)
+  const handleSubmitEnquiry = useCallback(async (_enquiryPayload) => {
+    return {
+      delivered: false,
+      message:
+        'Enquiry ready to connect: wire `handleSubmitEnquiry` in ViewerLayout.jsx to your CRM or backend endpoint.'
+    };
+  }, []);
+
+  // Exit building view clears transient floor inspection state so reopening starts fresh
+  useEffect(() => {
+    if (viewMode !== 'building') {
+      setSelectedFloor(null);
+      setSelectedApartmentId(null);
+      setIsInterestFormOpen(false);
+      setIsFloorPlanExpanded(false);
+    }
+  }, [viewMode]);
+
+  // Unified Escape key hierarchy: expanded overlay -> interest form -> floor panel -> exit building view
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+
+      if (isFloorPlanExpanded) {
+        setIsFloorPlanExpanded(false);
+        return;
+      }
+      if (isInterestFormOpen) {
+        setIsInterestFormOpen(false);
+        return;
+      }
+      if (viewMode === 'building' && selectedFloor !== null) {
+        handleClearFloor();
+        return;
+      }
+      if (viewMode === 'building' && enableLandscape && !isCarouselOpen) {
+        setViewMode('landscape');
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [
+    isFloorPlanExpanded,
+    isInterestFormOpen,
+    viewMode,
+    selectedFloor,
+    handleClearFloor,
+    enableLandscape,
+    isCarouselOpen
+  ]);
 
   const availablePinCategories = useMemo(() => {
     const seen = new Set();
@@ -141,6 +334,9 @@ export function ViewerLayout({ projectId }) {
   // Reconcile apartment card order and clear invalid apartment selection when building/apartments change
   useEffect(() => {
     const validIds = new Set(apartments.map((apt) => apt.id));
+    const validUnitIds = new Set(
+      (isCsvBuilding ? buildingFloorApartments : apartments).map((apt) => apt.id)
+    );
 
     setCardOrder((prev) => {
       const preserved = prev.filter((id) => validIds.has(id));
@@ -149,17 +345,26 @@ export function ViewerLayout({ projectId }) {
       return [...preserved, ...added];
     });
 
-    setSelectedApartmentId((prev) => (prev && validIds.has(prev) ? prev : null));
-  }, [apartments]);
+    setSelectedApartmentId((prev) => (prev && validUnitIds.has(prev) ? prev : null));
+    setSelectedApartmentType((prev) => (prev && validIds.has(prev) ? prev : null));
+  }, [apartments, isCsvBuilding, buildingFloorApartments]);
 
   const handleSelectBuilding = useCallback(
     (buildingId) => {
       if (buildingId === selectedBuildingId) return;
       const nextBuilding = buildings.find((b) => b.id === buildingId) ?? null;
-      const nextApartmentIds = new Set((nextBuilding?.apartments ?? []).map((a) => a.id));
+      const nextIsCsv = nextBuilding?.inventorySource === 'creasent-csv';
+      const nextApartments = nextIsCsv
+        ? getApartmentTypeCards(getAllApartments(), nextBuilding?.id ?? buildingId)
+        : nextBuilding?.apartments ?? [];
+      const nextApartmentIds = new Set(nextApartments.map((a) => a.id));
 
       setSelectedBuildingId(nextBuilding ? nextBuilding.id : null);
       setBuildingAzimuth(0);
+      setSelectedApartmentType(null);
+      setSelectedFloor(null);
+      setIsInterestFormOpen(false);
+      setIsFloorPlanExpanded(false);
       setSelectedApartmentId((prev) => (prev && nextApartmentIds.has(prev) ? prev : null));
     },
     [buildings, selectedBuildingId]
@@ -423,7 +628,10 @@ export function ViewerLayout({ projectId }) {
     <div
       ref={layoutRef}
       style={brandingStyle}
-      data-selected-apartment-id={selectedApartment?.id ?? ''}
+      data-selected-apartment-id={
+        activeFloorApartment?.id ?? (isCsvBuilding ? selectedApartmentType : selectedApartmentId) ?? ''
+      }
+      data-selected-floor={selectedFloor ?? ''}
       className={`flex h-dvh w-dvw overflow-hidden bg-[#F3F3F1] ${
         isFullscreen
           ? 'p-0'
@@ -532,8 +740,27 @@ export function ViewerLayout({ projectId }) {
             viewMode={viewMode}
             enable360={enable360}
             isCarouselOpen={isCarouselOpen}
+            selectedBuilding={selectedBuilding}
             buildingModelUrl={selectedBuilding?.model?.url}
-            floorModels={selectedBuilding?.floorModels}
+            apartments={buildingFloorApartments}
+            selectedApartmentType={isCsvBuilding ? selectedApartmentType : null}
+            selectedFloor={selectedFloor}
+            floorApartments={floorApartments}
+            selectedApartmentId={isCsvBuilding ? selectedApartmentId : null}
+            selectedApartment={activeFloorApartment}
+            onSelectApartmentId={handleSelectFloorApartmentId}
+            onClearFloor={handleClearFloor}
+            floorPlanViewMode={floorPlanViewMode}
+            onChangeFloorPlanViewMode={setFloorPlanViewMode}
+            isInterestFormOpen={isInterestFormOpen}
+            onSetInterestFormOpen={setIsInterestFormOpen}
+            isFloorPlanExpanded={isFloorPlanExpanded}
+            onSetFloorPlanExpanded={setIsFloorPlanExpanded}
+            onFeaturesClick={handleFeaturesClick}
+            onSubmitEnquiry={handleSubmitEnquiry}
+            onClearApartmentType={handleClearApartmentType}
+            onFloorSelect={handleFloorSelect}
+            isCompactLandscape={isCompactHeight}
             buildingResetTrigger={buildingResetTrigger}
             onBuildingAzimuthChange={setBuildingAzimuth}
             pinDataset={LOCATION_PINS_DATASET}
@@ -551,8 +778,8 @@ export function ViewerLayout({ projectId }) {
               apartments={apartments}
               cardOrder={cardOrder}
               onChangeOrder={setCardOrder}
-              selectedApartmentId={selectedApartmentId}
-              onSelectApartment={setSelectedApartmentId}
+              selectedApartmentId={isCsvBuilding ? selectedApartmentType : selectedApartmentId}
+              onSelectApartment={handleSelectApartmentType}
               isOpen={isCarouselOpen}
               onToggle={() => setIsCarouselOpen((prev) => !prev)}
               viewerSize={viewerSize}

@@ -272,9 +272,7 @@ export function ApartmentCarousel({
                         compact={metrics.compact}
                         interactive={isForeground}
                         isSelected={selectedApartmentId === apartment.id}
-                        onSelect={(id) =>
-                          onSelectApartment((prev) => (prev === id ? null : id))
-                        }
+                        onSelect={(id) => onSelectApartment(id)}
                       />
                     </div>
                   );

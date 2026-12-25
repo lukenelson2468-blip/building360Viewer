@@ -49,6 +49,7 @@ export function TopNavigation({
     };
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
+        e.preventDefault();
         setIsFilterOpen(false);
       }
     };

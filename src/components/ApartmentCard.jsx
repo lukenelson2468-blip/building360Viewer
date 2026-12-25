@@ -2,24 +2,17 @@ import { useEffect, useState } from 'react';
 import { ImageOff } from 'lucide-react';
 
 const AVAILABILITY_STYLES = {
-  available: { label: 'Available', dotClass: 'bg-emerald-500' },
-  reserved: { label: 'Reserved', dotClass: 'bg-amber-500' },
-  sold: { label: 'Sold', dotClass: 'bg-neutral-400' }
+  available: { label: 'Available', dotClass: 'bg-[#22C55E]' },
+  reserved: { label: 'Reserved', dotClass: 'bg-[#FACC15]' },
+  sold: { label: 'Sold', dotClass: 'bg-[#EF4444]' },
+  unknown: { label: 'Unavailable', dotClass: 'bg-neutral-400' }
 };
 
-function formatPrice(price, currency) {
-  try {
-    if (currency) {
-      return new Intl.NumberFormat(undefined, {
-        style: 'currency',
-        currency,
-        maximumFractionDigits: 0
-      }).format(price);
-    }
-    return price.toLocaleString();
-  } catch {
-    return `${currency ? `${currency} ` : ''}${price.toLocaleString()}`;
+function formatAreaValue(area, areaMin, areaMax) {
+  if (typeof areaMin === 'number' && typeof areaMax === 'number' && areaMin !== areaMax) {
+    return `${areaMin.toLocaleString()}–${areaMax.toLocaleString()}`;
   }
+  return typeof area === 'number' ? area.toLocaleString() : String(area ?? '');
 }
 
 export function ApartmentCard({
@@ -36,11 +29,37 @@ export function ApartmentCard({
     setImgError(false);
   }, [floorPlanUrl]);
 
+  const isTypeSummary =
+    typeof apartment.availableCount === 'number' &&
+    typeof apartment.totalCount === 'number';
+
   const availabilityInfo =
-    AVAILABILITY_STYLES[apartment.availability] ?? AVAILABILITY_STYLES.available;
+    AVAILABILITY_STYLES[apartment.availability] ?? AVAILABILITY_STYLES.unknown;
+
+  let availabilityText = availabilityInfo.label;
+  let availabilityDotClass = availabilityInfo.dotClass;
+
+  if (isTypeSummary) {
+    if (apartment.availableCount > 0) {
+      availabilityText = `${apartment.availableCount} of ${apartment.totalCount} available`;
+      availabilityDotClass = AVAILABILITY_STYLES.available.dotClass;
+    } else if ((apartment.reservedCount ?? 0) > 0) {
+      availabilityText = `${apartment.reservedCount} reserved · 0 available`;
+      availabilityDotClass = AVAILABILITY_STYLES.reserved.dotClass;
+    } else if ((apartment.soldCount ?? 0) > 0) {
+      availabilityText = `Sold out (0 of ${apartment.totalCount})`;
+      availabilityDotClass = AVAILABILITY_STYLES.sold.dotClass;
+    } else {
+      availabilityText = `0 of ${apartment.totalCount} available`;
+      availabilityDotClass = AVAILABILITY_STYLES.unknown.dotClass;
+    }
+  }
+
   const areaUnitLabel = apartment.areaUnit === 'sqft' ? 'sq ft' : 'm²';
+  const formattedArea = formatAreaValue(apartment.area, apartment.areaMin, apartment.areaMax);
+
   const floorLabel =
-    apartment.floor === undefined || apartment.floor === null
+    isTypeSummary || apartment.floor === undefined || apartment.floor === null
       ? null
       : apartment.floor === 0
         ? 'Ground'
@@ -48,10 +67,15 @@ export function ApartmentCard({
 
   const specsParts = [];
   if (floorLabel) specsParts.push(floorLabel);
-  if (typeof apartment.bedrooms === 'number') specsParts.push(`${apartment.bedrooms} Bed`);
-  if (typeof apartment.bathrooms === 'number') specsParts.push(`${apartment.bathrooms} Bath`);
+  if (typeof apartment.bedrooms === 'number') {
+    specsParts.push(`${apartment.bedrooms} ${apartment.bedrooms === 1 ? 'bedroom' : 'bedrooms'}`);
+  }
+  if (typeof apartment.bathrooms === 'number') {
+    specsParts.push(
+      `${apartment.bathrooms} ${apartment.bathrooms === 1 ? 'bathroom' : 'bathrooms'}`
+    );
+  }
 
-  const hasPrice = typeof apartment.price === 'number';
   const features = Array.isArray(apartment.features) ? apartment.features : [];
 
   return (
@@ -85,15 +109,9 @@ export function ApartmentCard({
             {apartment.name}
           </h3>
           <p className={`text-neutral-500 ${compact ? 'text-[11px]' : 'mt-0.5 text-xs sm:text-sm'}`}>
-            Area{' '}
             <span className="font-semibold text-[#292B2E]">
-              {apartment.area} {areaUnitLabel}
+              {formattedArea} {areaUnitLabel}
             </span>
-            {hasPrice && (
-              <span className="ml-2 font-semibold text-[#292B2E]">
-                · {formatPrice(apartment.price, apartment.currency)}
-              </span>
-            )}
           </p>
           {specsParts.length > 0 && (
             <p
@@ -107,14 +125,14 @@ export function ApartmentCard({
         </div>
 
         <span
-          className={`inline-flex shrink-0 items-center gap-1 rounded-full bg-white font-medium text-[#292B2E] shadow-xs ring-1 ring-black/6 ${
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white font-medium text-[#292B2E] shadow-xs ring-1 ring-black/6 ${
             compact ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1 text-[11px] sm:text-xs'
           }`}
         >
           <span
-            className={`h-1.5 w-1.5 rounded-full sm:h-2 sm:w-2 ${availabilityInfo.dotClass}`}
+            className={`h-1.5 w-1.5 shrink-0 rounded-full sm:h-2 sm:w-2 ${availabilityDotClass}`}
           />
-          {availabilityInfo.label}
+          <span className="whitespace-nowrap">{availabilityText}</span>
         </span>
       </div>
 

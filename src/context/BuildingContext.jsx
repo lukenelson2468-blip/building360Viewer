@@ -1,63 +1,70 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  HIGH_SENSITIVITY_PX_PER_TURN,
+  LANDSCAPE_SEQUENCE_FRAMES
+} from '../lib/imageSequences';
 
-const HIGH_SENSITIVITY_PX_PER_TURN = 180;
-
-const folderImageModules = import.meta.glob(
-  '../images/*.{png,jpg,jpeg,webp,avif,gif,svg,PNG,JPG,JPEG,WEBP,AVIF,GIF,SVG}',
-  { eager: true, import: 'default' }
-);
-
-function loadFolderImages() {
-  return Object.entries(folderImageModules)
-    .map(([filePath, src]) => {
-      const filename = filePath.split('/').pop() || filePath;
-      return {
-        id: filename,
-        name: filename,
-        src
-      };
-    })
-    .sort((a, b) =>
-      a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
-    );
-}
+// Configurable compass calibration for the landscape orbit sequence:
+// Index 0 faces East (90°), and increasing frame indices orbit counterclockwise
+// (East 90° -> North 0° -> West 270° -> South 180°).
+export const LANDSCAPE_START_HEADING = 90;
+export const LANDSCAPE_HEADING_DIRECTION = -1; // -1 = counterclockwise, +1 = clockwise
 
 const BuildingContext = createContext(null);
 
 export function BuildingProvider({ children }) {
-  const images = useMemo(() => loadFolderImages(), []);
+  const images = LANDSCAPE_SEQUENCE_FRAMES;
 
-  const [angleDeg, setAngleDeg] = useState(0);
+  // Frame progress angle in [0, 360) degrees mapped directly to frame indices 0..(count - 1).
+  // Kept independent of LANDSCAPE_START_HEADING so initial frame 0 and location pins stay exact.
+  const [frameAngleDeg, setFrameAngleDeg] = useState(0);
   const [hasInteracted, setHasInteracted] = useState(false);
 
   useEffect(() => {
-    setAngleDeg(0);
+    setFrameAngleDeg(0);
     setHasInteracted(false);
   }, [images.length]);
 
-  const normalizedAngle = ((angleDeg % 360) + 360) % 360;
+  const normalizedFrameAngle = ((frameAngleDeg % 360) + 360) % 360;
 
   const activeIndex = useMemo(() => {
     const count = images.length;
     if (count === 0) return -1;
     if (count === 1) return 0;
-    return Math.round((normalizedAngle / 360) * count) % count;
-  }, [images.length, normalizedAngle]);
+    return Math.round((normalizedFrameAngle / 360) * count) % count;
+  }, [images.length, normalizedFrameAngle]);
 
   const activeImage = activeIndex >= 0 ? images[activeIndex] : null;
+
+  // Compass heading derived from active frame + LANDSCAPE_START_HEADING & direction
+  const normalizedAngle = useMemo(() => {
+    const count = images.length;
+    const frameSweep = count > 0 ? (activeIndex / count) * 360 : 0;
+    const heading = LANDSCAPE_START_HEADING + LANDSCAPE_HEADING_DIRECTION * frameSweep;
+    return ((heading % 360) + 360) % 360;
+  }, [images.length, activeIndex]);
 
   const scrubByPixels = useCallback(
     (deltaX) => {
       if (images.length === 0) return;
       const deltaDegrees = (deltaX / HIGH_SENSITIVITY_PX_PER_TURN) * 360;
-      setAngleDeg((prev) => prev + deltaDegrees);
+      setFrameAngleDeg((prev) => prev + deltaDegrees);
     },
     [images.length]
   );
 
+  // Reset to actual geographic North (0° heading), snapping to the corresponding frame
   const resetToNorth = useCallback(() => {
-    setAngleDeg(0);
-  }, []);
+    const count = images.length;
+    if (count <= 1) {
+      setFrameAngleDeg(0);
+      return;
+    }
+    const targetFrameAngle =
+      (((-LANDSCAPE_START_HEADING * LANDSCAPE_HEADING_DIRECTION) % 360) + 360) % 360;
+    const northIndex = Math.round((targetFrameAngle / 360) * count) % count;
+    setFrameAngleDeg((northIndex / count) * 360);
+  }, [images.length]);
 
   const value = {
     images,

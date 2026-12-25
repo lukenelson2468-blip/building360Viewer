@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ImageOff } from 'lucide-react';
 import { useBuilding } from '../context/BuildingContext';
+import { getApartmentMedia, useSequencePreloader } from '../lib/imageSequences';
 import { LOCATION_PINS_DATASET } from '../lib/locationPins';
 import { DragPrompt } from './DragPrompt';
+import { FloorPlanViewer } from './FloorPlanViewer';
 import { IsolatedBuildingView } from './IsolatedBuildingView';
 import { LocationPins } from './LocationPins';
 
@@ -10,8 +12,27 @@ export function BuildingScrubber({
   viewMode = 'landscape',
   enable360 = true,
   isCarouselOpen = false,
+  selectedBuilding = null,
   buildingModelUrl,
-  floorModels,
+  apartments = [],
+  selectedApartmentType = null,
+  selectedFloor = null,
+  floorApartments = [],
+  selectedApartmentId = null,
+  selectedApartment = null,
+  onSelectApartmentId,
+  onClearFloor,
+  floorPlanViewMode = '3d',
+  onChangeFloorPlanViewMode,
+  isInterestFormOpen = false,
+  onSetInterestFormOpen,
+  isFloorPlanExpanded = false,
+  onSetFloorPlanExpanded,
+  onFeaturesClick,
+  onSubmitEnquiry,
+  onClearApartmentType,
+  onFloorSelect,
+  isCompactLandscape = false,
   buildingResetTrigger = 0,
   onBuildingAzimuthChange,
   pinDataset = LOCATION_PINS_DATASET,
@@ -56,6 +77,19 @@ export function BuildingScrubber({
     startedOnPin: false
   });
   const preloadedRefs = useRef([]);
+
+  // Progressively warm-load the selected apartment type's sequence when the user picks
+  // an apartment type or opens its floor plan (without eagerly fetching on initial page load).
+  const preloadTargetType = selectedApartment?.type ?? selectedApartmentType ?? null;
+  const preloadMedia = useMemo(
+    () => getApartmentMedia(preloadTargetType),
+    [preloadTargetType]
+  );
+  useSequencePreloader(
+    preloadMedia.frames,
+    0,
+    Boolean(preloadTargetType) && preloadMedia.has3DSequence
+  );
 
   const updateScrubberBounds = useCallback(() => {
     const el = mainRef.current;
@@ -239,15 +273,45 @@ export function BuildingScrubber({
         <main
           aria-hidden={!isBuildingMode}
           className={`relative h-full w-full flex-1 overflow-hidden bg-black ${
-            isBuildingMode ? 'flex' : 'hidden'
+            isBuildingMode
+              ? isCompactLandscape
+                ? 'flex flex-row pl-[52px]'
+                : 'flex flex-col md:flex-row'
+              : 'hidden'
           }`}
         >
-          <IsolatedBuildingView
-            modelUrl={buildingModelUrl}
-            floorModels={floorModels}
-            isActive={isBuildingMode}
-            resetNorthTrigger={buildingResetTrigger}
-            onAzimuthChange={onBuildingAzimuthChange}
+          <div className="relative min-h-0 flex-1 overflow-hidden">
+            <IsolatedBuildingView
+              modelUrl={buildingModelUrl}
+              apartments={apartments}
+              selectedApartmentType={selectedApartmentType}
+              selectedFloor={selectedFloor}
+              onClearApartmentType={onClearApartmentType}
+              onFloorSelect={onFloorSelect}
+              isActive={isBuildingMode}
+              resetNorthTrigger={buildingResetTrigger}
+              onAzimuthChange={onBuildingAzimuthChange}
+            />
+          </div>
+
+          <FloorPlanViewer
+            building={selectedBuilding}
+            selectedFloor={selectedFloor}
+            floorApartments={floorApartments}
+            selectedApartmentType={selectedApartmentType}
+            selectedApartmentId={selectedApartmentId}
+            selectedApartment={selectedApartment}
+            onSelectApartmentId={onSelectApartmentId}
+            onClearFloor={onClearFloor}
+            floorPlanViewMode={floorPlanViewMode}
+            onChangeFloorPlanViewMode={onChangeFloorPlanViewMode}
+            isInterestFormOpen={isInterestFormOpen}
+            onSetInterestFormOpen={onSetInterestFormOpen}
+            isExpanded={isFloorPlanExpanded}
+            onSetExpanded={onSetFloorPlanExpanded}
+            onFeaturesClick={onFeaturesClick}
+            onSubmitEnquiry={onSubmitEnquiry}
+            isCompactLandscape={isCompactLandscape}
           />
         </main>
       )}

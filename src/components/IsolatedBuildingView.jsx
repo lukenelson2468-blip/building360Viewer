@@ -1,15 +1,142 @@
-
-
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { Loader2 } from 'lucide-react';
-import { FloorModelViewer } from './FloorModelViewer';
+import { EXRLoader } from 'three/examples/jsm/loaders/EXRLoader.js';
+import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { Loader2, X } from 'lucide-react';
+import { BUILDING_HDRI_ASSET } from '../lib/imageSequences';
+
+/**
+ * Configurable vertical floor proportions and selectable residential floor bounds.
+ * Change `firstSelectableFloor` to 2 when Floor 2 should become interactive.
+ */
+export const FLOOR_CONFIG = {
+  groundHeight: 4.5,
+  firstFloorHeight: 4.0,
+  residentialHeight: 3.2,
+  totalResidentialFloors: 29, // Physical residential storeys: Floor 2..30
+  firstPhysicalResidentialFloor: 2,
+  firstSelectableFloor: 2,
+  lastSelectableFloor: 30,
+  bottomInsetRatio: 0.08,
+  topInsetRatio: 0.07,
+  verticalOffsetRatio: 0.0
+};
+
+/**
+ * Configurable status colors and labels mapped from CSV availability.
+ */
+export const STATUS_CONFIG = {
+  available: {
+    color: '#22C55E',
+    label: 'Available',
+    bgTint: 'rgba(34, 197, 94, 0.24)',
+    borderColor: 'rgba(34, 197, 94, 0.80)',
+    glowColor: 'rgba(34, 197, 94, 0.25)'
+  },
+  reserved: {
+    color: '#FACC15',
+    label: 'Reserved',
+    bgTint: 'rgba(250, 204, 21, 0.22)',
+    borderColor: 'rgba(250, 204, 21, 0.82)',
+    glowColor: 'rgba(250, 204, 21, 0.24)'
+  },
+  sold: {
+    color: '#EF4444',
+    label: 'Sold',
+    bgTint: 'rgba(239, 68, 68, 0.22)',
+    borderColor: 'rgba(239, 68, 68, 0.80)',
+    glowColor: 'rgba(239, 68, 68, 0.24)'
+  },
+  unknown: {
+    color: '#9CA3AF',
+    label: 'Unknown',
+    bgTint: 'rgba(156, 163, 175, 0.20)',
+    borderColor: 'rgba(156, 163, 175, 0.55)',
+    glowColor: 'rgba(156, 163, 175, 0.16)'
+  }
+};
+
+/**
+ * Central lighting and HDRI IBL settings for IsolatedBuildingView so brightness,
+ * reflections, rotation, exposure, and fill balance can be tuned from one object.
+ */
+export const LIGHTING_CONFIG = {
+  ambientColor: 0xffffff,
+  ambientIntensity: 0.85,
+  hemiSkyColor: 0xfff8f0,
+  hemiGroundColor: 0xcbd5e1,
+  hemiIntensity: 0.8,
+  sunColor: 0xfff4e5,
+  sunIntensity: 2.2,
+  fillColor: 0xe5efff,
+  fillIntensity: 0.9,
+  rimColor: 0xffffff,
+  rimIntensity: 0.65,
+  envIntensity: 1.1,
+  envRotationY: 0,
+  backgroundIntensity: 0.9,
+  backgroundBlurriness: 0.06,
+  toneMappingExposure: 1.0
+};
+
+function computePhysicalFloorY(floorNumber, sizeY) {
+  const {
+    groundHeight,
+    firstFloorHeight,
+    residentialHeight,
+    totalResidentialFloors,
+    firstPhysicalResidentialFloor,
+    bottomInsetRatio,
+    topInsetRatio,
+    verticalOffsetRatio
+  } = FLOOR_CONFIG;
+
+  const totalPhysicalHeight =
+    groundHeight + firstFloorHeight + totalResidentialFloors * residentialHeight;
+
+  const floorCenter =
+    groundHeight +
+    firstFloorHeight +
+    (floorNumber - firstPhysicalResidentialFloor + 0.5) * residentialHeight;
+
+  const normalizedHeight = floorCenter / totalPhysicalHeight;
+  const usableHeight = sizeY * (1 - bottomInsetRatio - topInsetRatio);
+  const modelMinY = -sizeY / 2;
+
+  return (
+    modelMinY +
+    sizeY * bottomInsetRatio +
+    normalizedHeight * usableHeight +
+    sizeY * verticalOffsetRatio
+  );
+}
+
+function resolveUnfilteredFloorAvailability(floorApartments) {
+  if (!Array.isArray(floorApartments) || floorApartments.length === 0) {
+    return 'unknown';
+  }
+  if (floorApartments.some((apt) => apt.availability === 'available')) {
+    return 'available';
+  }
+  if (floorApartments.some((apt) => apt.availability === 'reserved')) {
+    return 'reserved';
+  }
+  if (floorApartments.every((apt) => apt.availability === 'sold')) {
+    return 'sold';
+  }
+  return 'unknown';
+}
 
 export function IsolatedBuildingView({
   modelUrl,
-  floorModels = {},
+  apartments = [],
+  selectedApartmentType = null,
+  selectedFloor: controlledSelectedFloor,
+  onClearApartmentType,
+  onFloorSelect,
   isActive = true,
   resetNorthTrigger = 0,
   onAzimuthChange
@@ -20,25 +147,144 @@ export function IsolatedBuildingView({
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const [floorButtons, setFloorButtons] = useState([]);
-  const [selectedFloor, setSelectedFloor] = useState(null);
+  const [internalSelectedFloor, setInternalSelectedFloor] = useState(null);
+  const isControlledFloor = controlledSelectedFloor !== undefined;
+  const selectedFloor = isControlledFloor ? controlledSelectedFloor : internalSelectedFloor;
+  const setSelectedFloor = useCallback(
+    (next) => {
+      if (!isControlledFloor) {
+        setInternalSelectedFloor(next);
+      }
+    },
+    [isControlledFloor]
+  );
+  const [physicalFloorMap, setPhysicalFloorMap] = useState(() => new Map());
 
+  const buildingSizeRef = useRef(new THREE.Vector3());
+  const buildingMaxDimRef = useRef(1);
   const markerDataRef = useRef([]);
-  const markerRefs = useRef([]);
+  const markerRefsMap = useRef(new Map());
+  const updateMarkersFnRef = useRef(null);
   const controlsRef = useRef(null);
   const cameraRef = useRef(null);
   const initialCameraPosRef = useRef(null);
   const initialAzimuthRef = useRef(0);
   const buildingLoadedRef = useRef(false);
-  const modalOpenRef = useRef(false);
   const isActiveRef = useRef(isActive);
   isActiveRef.current = isActive;
   const onAzimuthChangeRef = useRef(onAzimuthChange);
   onAzimuthChangeRef.current = onAzimuthChange;
 
+  // Group all residential inventory by eligible floor number without mutating or reloading 3D assets.
+  const floorRecordsByNumber = useMemo(() => {
+    const map = new Map();
+    if (!Array.isArray(apartments)) return map;
+
+    for (const apt of apartments) {
+      const floorNum = Number(apt.floor);
+      if (
+        !Number.isInteger(floorNum) ||
+        floorNum < FLOOR_CONFIG.firstSelectableFloor ||
+        floorNum > FLOOR_CONFIG.lastSelectableFloor
+      ) {
+        continue;
+      }
+      if (!map.has(floorNum)) {
+        map.set(floorNum, []);
+      }
+      map.get(floorNum).push(apt);
+    }
+    return map;
+  }, [apartments]);
+
+  // Compute filtered visible floor markers + physical world Y coordinates.
+  const visibleFloorMarkers = useMemo(() => {
+    if (physicalFloorMap.size === 0 || floorRecordsByNumber.size === 0) {
+      return [];
+    }
+
+    const sortedFloors = Array.from(floorRecordsByNumber.keys()).sort((a, b) => a - b);
+    const markers = [];
+
+    for (const floorNumber of sortedFloors) {
+      const floorApartments = floorRecordsByNumber.get(floorNumber) ?? [];
+      const physicalY = physicalFloorMap.get(floorNumber);
+      if (typeof physicalY !== 'number') continue;
+
+      let matchingApartment = null;
+      let filteredApartments = floorApartments;
+      let availability = 'unknown';
+
+      if (selectedApartmentType) {
+        matchingApartment =
+          floorApartments.find(
+            (apt) =>
+              apt.type === selectedApartmentType ||
+              (typeof apt.bedrooms === 'number' &&
+                `${apt.bedrooms}BHK` === selectedApartmentType)
+          ) ?? null;
+
+        if (!matchingApartment) {
+          continue;
+        }
+        filteredApartments = [matchingApartment];
+        availability = matchingApartment.availability || 'unknown';
+      } else {
+        availability = resolveUnfilteredFloorAvailability(floorApartments);
+      }
+
+      const statusMeta = STATUS_CONFIG[availability] ?? STATUS_CONFIG.unknown;
+      const ariaLabel = selectedApartmentType
+        ? `Floor ${floorNumber} · ${selectedApartmentType} · ${statusMeta.label}`
+        : `Floor ${floorNumber} · ${statusMeta.label}`;
+
+      markers.push({
+        floorNumber,
+        label: String(floorNumber),
+        y: physicalY,
+        availability,
+        statusMeta,
+        ariaLabel,
+        matchingApartment,
+        apartments: floorApartments,
+        filteredApartments
+      });
+    }
+
+    return markers;
+  }, [physicalFloorMap, floorRecordsByNumber, selectedApartmentType]);
+
+  // Keep projection ref synced without restarting Three.js scene or OrbitControls
+  markerDataRef.current = visibleFloorMarkers;
+
+  // Synchronously project newly filtered floor buttons before paint so there is zero frame lag
+  useLayoutEffect(() => {
+    updateMarkersFnRef.current?.();
+  }, [visibleFloorMarkers]);
+
+  // Clear stale floor selection if the active filter excludes it or modelUrl changes
+  useEffect(() => {
+    if (selectedFloor === null) return;
+    const stillVisible = visibleFloorMarkers.some(
+      (marker) => marker.floorNumber === selectedFloor
+    );
+    if (!stillVisible) {
+      setSelectedFloor(null);
+    }
+  }, [visibleFloorMarkers, selectedFloor]);
+
+  useEffect(() => {
+    setSelectedFloor(null);
+  }, [modelUrl]);
+
   useEffect(() => {
     if (resetNorthTrigger === 0) return;
-    if (!buildingLoadedRef.current || !controlsRef.current || !cameraRef.current || !initialCameraPosRef.current) {
+    if (
+      !buildingLoadedRef.current ||
+      !controlsRef.current ||
+      !cameraRef.current ||
+      !initialCameraPosRef.current
+    ) {
       return;
     }
     cameraRef.current.position.copy(initialCameraPosRef.current);
@@ -47,33 +293,32 @@ export function IsolatedBuildingView({
     onAzimuthChangeRef.current?.(0);
   }, [resetNorthTrigger]);
 
-  useEffect(() => {
-    const isOpen = selectedFloor !== null;
-    modalOpenRef.current = isOpen;
-    if (controlsRef.current) {
-      controlsRef.current.enabled = !isOpen;
-    }
-  }, [selectedFloor]);
+  const handleFloorButtonClick = useCallback(
+    (marker) => {
+      setSelectedFloor(marker.floorNumber);
+      const payload = {
+        floorNumber: marker.floorNumber,
+        apartmentType: selectedApartmentType ?? null,
+        apartmentId: selectedApartmentType
+          ? marker.matchingApartment?.id ?? null
+          : marker.apartments.length === 1
+            ? marker.apartments[0].id
+            : null,
+        availability: marker.availability,
+        apartments: marker.apartments
+      };
+      onFloorSelect?.(payload);
+    },
+    [selectedApartmentType, onFloorSelect]
+  );
 
-  useEffect(() => {
-    if (selectedFloor === null) return undefined;
-    const onKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        setSelectedFloor(null);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedFloor]);
- 
-
+  // One-time Three.js scene setup keyed only by modelUrl
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return undefined;
 
-    markerDataRef.current = [];
-    markerRefs.current = [];
-    setFloorButtons([]);
+    markerRefsMap.current.clear();
+    setPhysicalFloorMap(new Map());
     setSelectedFloor(null);
 
     if (!modelUrl) {
@@ -90,23 +335,13 @@ export function IsolatedBuildingView({
     let rafId = null;
     let loadedModel = null;
 
-    // Building dimensions accessible throughout the effect
-    const buildingSize = new THREE.Vector3();
-    let buildingMaxDim = 1;
-
     const width = Math.max(1, container.clientWidth);
     const height = Math.max(1, container.clientHeight);
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x000000);
 
-    const camera = new THREE.PerspectiveCamera(
-      45,
-      width / height,
-      0.1,
-      1000
-    );
-
+    const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
     camera.position.set(12, 7, 14);
     cameraRef.current = camera;
 
@@ -114,68 +349,146 @@ export function IsolatedBuildingView({
       antialias: true,
       powerPreference: 'high-performance'
     });
-
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height);
     renderer.setClearColor(0x000000, 1);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.0;
+    renderer.toneMappingExposure = LIGHTING_CONFIG.toneMappingExposure;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
 
     container.appendChild(renderer.domElement);
 
-    // Camera controls
+    // Lightweight neutral fallback IBL immediately; replaced once scene HDRI (.exr / .hdr) finishes loading
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    pmremGenerator.compileEquirectangularShader();
+    const roomEnvironment = new RoomEnvironment();
+    let activeEnvTarget = pmremGenerator.fromScene(roomEnvironment, 0.04);
+    let activeHdriTexture = null;
+    roomEnvironment.dispose();
+    scene.environment = activeEnvTarget.texture;
+    if ('environmentIntensity' in scene) {
+      scene.environmentIntensity = LIGHTING_CONFIG.envIntensity;
+    }
+    if (scene.environmentRotation) {
+      scene.environmentRotation.set(0, LIGHTING_CONFIG.envRotationY, 0);
+    }
+
+    if (BUILDING_HDRI_ASSET?.url) {
+      const hdriLoader =
+        BUILDING_HDRI_ASSET.extension === 'hdr' ? new RGBELoader() : new EXRLoader();
+
+      hdriLoader.load(
+        BUILDING_HDRI_ASSET.url,
+        (hdriTexture) => {
+          if (disposed) {
+            hdriTexture.dispose();
+            return;
+          }
+          hdriTexture.mapping = THREE.EquirectangularReflectionMapping;
+          const hdriEnvTarget = pmremGenerator.fromEquirectangular(hdriTexture);
+
+          const previousTarget = activeEnvTarget;
+          const previousTexture = activeHdriTexture;
+          activeEnvTarget = hdriEnvTarget;
+          activeHdriTexture = hdriTexture;
+
+          // Apply the loaded EXR/HDR both as PBR IBL lighting and visible 3D world environment
+          scene.environment = hdriEnvTarget.texture;
+          scene.background = hdriTexture;
+          if ('environmentIntensity' in scene) {
+            scene.environmentIntensity = LIGHTING_CONFIG.envIntensity;
+          }
+          if (scene.environmentRotation) {
+            scene.environmentRotation.set(0, LIGHTING_CONFIG.envRotationY, 0);
+          }
+          if ('backgroundIntensity' in scene) {
+            scene.backgroundIntensity = LIGHTING_CONFIG.backgroundIntensity;
+          }
+          if ('backgroundBlurriness' in scene) {
+            scene.backgroundBlurriness = LIGHTING_CONFIG.backgroundBlurriness;
+          }
+          if (scene.backgroundRotation) {
+            scene.backgroundRotation.set(0, LIGHTING_CONFIG.envRotationY, 0);
+          }
+
+          previousTarget?.dispose();
+          previousTexture?.dispose();
+        },
+        undefined,
+        () => {
+          // Retain neutral RoomEnvironment IBL fallback gracefully if HDRI fails
+        }
+      );
+    }
+
     const controls = new OrbitControls(camera, renderer.domElement);
     controlsRef.current = controls;
-
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
     controls.target.set(0, 0, 0);
-
-    // Prevent camera from going underneath the building
     controls.minPolarAngle = 0.15;
     controls.maxPolarAngle = Math.PI / 2 - 0.05;
 
-    // Lighting
-    const ambientFill = new THREE.AmbientLight(0xffffff, 0.35);
+    // 360-degree architectural lighting setup (single shadow-casting key light)
+    const ambientFill = new THREE.AmbientLight(
+      LIGHTING_CONFIG.ambientColor,
+      LIGHTING_CONFIG.ambientIntensity
+    );
     scene.add(ambientFill);
 
     const hemiFill = new THREE.HemisphereLight(
-      0xfff5e4,
-      0x1e293b,
-      0.45
+      LIGHTING_CONFIG.hemiSkyColor,
+      LIGHTING_CONFIG.hemiGroundColor,
+      LIGHTING_CONFIG.hemiIntensity
     );
     scene.add(hemiFill);
 
-    const sunLight = new THREE.DirectionalLight(0xfff4de, 3.2);
+    const sunLight = new THREE.DirectionalLight(
+      LIGHTING_CONFIG.sunColor,
+      LIGHTING_CONFIG.sunIntensity
+    );
     sunLight.position.set(25, 40, 20);
     sunLight.castShadow = true;
     sunLight.shadow.mapSize.set(2048, 2048);
     sunLight.shadow.bias = -0.0005;
-
     scene.add(sunLight);
     scene.add(sunLight.target);
 
-    // Load building
+    const fillLight = new THREE.DirectionalLight(
+      LIGHTING_CONFIG.fillColor,
+      LIGHTING_CONFIG.fillIntensity
+    );
+    fillLight.position.set(-22, 18, -20);
+    fillLight.castShadow = false;
+    scene.add(fillLight);
+    scene.add(fillLight.target);
+
+    const rimLight = new THREE.DirectionalLight(
+      LIGHTING_CONFIG.rimColor,
+      LIGHTING_CONFIG.rimIntensity
+    );
+    rimLight.position.set(0, 28, -32);
+    rimLight.castShadow = false;
+    scene.add(rimLight);
+    scene.add(rimLight.target);
+
     const gltfLoader = new GLTFLoader();
 
     gltfLoader.load(
       modelUrl,
-
       (gltf) => {
         if (disposed) return;
 
         const model = gltf.scene;
-
         const box = new THREE.Box3().setFromObject(model);
         const center = box.getCenter(new THREE.Vector3());
         const size = box.getSize(new THREE.Vector3());
 
-        // Store dimensions before centering the model
-        buildingSize.copy(size);
-        buildingMaxDim = Math.max(size.x, size.y, size.z) || 1;
+        buildingSizeRef.current.copy(size);
+        const maxDim = Math.max(size.x, size.y, size.z) || 1;
+        buildingMaxDimRef.current = maxDim;
 
         model.position.sub(center);
 
@@ -189,73 +502,50 @@ export function IsolatedBuildingView({
         scene.add(model);
         loadedModel = model;
 
-        const maxDim = buildingMaxDim;
+        // Precompute full set of physical floor Y heights independent of filtering
+        const floorHeights = new Map();
+        for (
+          let floor = FLOOR_CONFIG.firstPhysicalResidentialFloor;
+          floor <= FLOOR_CONFIG.lastSelectableFloor;
+          floor += 1
+        ) {
+          floorHeights.set(floor, computePhysicalFloorY(floor, size.y));
+        }
+        setPhysicalFloorMap(floorHeights);
 
-        // Create 17 floor markers
-        const floorCount = 17;
-
-        const markers = Array.from({ length: floorCount }, (_, i) => {
-          let label;
-
-          if (i === 0) {
-            label = 'Ground';
-          } else if (i === 1) {
-            label = '1st Floor';
-          } else {
-            label = `${i}`;
-          }
-
-          return {
-            id: i,
-            label,
-            y: -size.y / 2 + size.y * ((i + 0.5) / floorCount)
-          };
-        });
-
-        markerDataRef.current = markers;
-        setFloorButtons(markers);
-
-        // Camera positioning
+        // Camera framing
         const fovRad = (camera.fov * Math.PI) / 180;
-
-        const dist =
-          (maxDim / (2 * Math.tan(fovRad / 2))) * 1.45;
-
-        camera.position.set(
-          dist * 0.75,
-          dist * 0.4,
-          dist * 0.85
-        );
-
+        const dist = (maxDim / (2 * Math.tan(fovRad / 2))) * 1.45;
+        camera.position.set(dist * 0.75, dist * 0.4, dist * 0.85);
         camera.near = Math.max(0.05, maxDim * 0.002);
         camera.far = maxDim * 50;
         camera.updateProjectionMatrix();
 
-        // Scale sun lamp and shadow frustum
-        sunLight.position.set(
-          maxDim * 1.2,
-          maxDim * 1.8,
-          maxDim * 0.9
-        );
-
+        // Scale key, fill, and rim lights relative to loaded building dimensions
+        sunLight.position.set(maxDim * 1.2, maxDim * 1.8, maxDim * 0.9);
         sunLight.target.position.set(0, 0, 0);
-
         sunLight.shadow.camera.near = maxDim * 0.1;
         sunLight.shadow.camera.far = maxDim * 6;
-
         const halfExtent = maxDim * 0.85;
-
         sunLight.shadow.camera.left = -halfExtent;
         sunLight.shadow.camera.right = halfExtent;
         sunLight.shadow.camera.top = halfExtent;
         sunLight.shadow.camera.bottom = -halfExtent;
-
         sunLight.shadow.camera.updateProjectionMatrix();
+
+        fillLight.position.set(-maxDim * 1.15, maxDim * 0.85, -maxDim * 0.95);
+        fillLight.target.position.set(0, 0, 0);
+
+        rimLight.position.set(maxDim * 0.15, maxDim * 1.1, -maxDim * 1.4);
+        rimLight.target.position.set(0, 0, 0);
 
         controls.target.set(0, 0, 0);
         controls.minDistance = maxDim * 0.35;
         controls.maxDistance = maxDim * 6;
         controls.update();
+        controls.saveState();
+        controls.reset();
+        camera.updateMatrixWorld(true);
 
         initialCameraPosRef.current = camera.position.clone();
         initialAzimuthRef.current = controls.getAzimuthalAngle();
@@ -264,50 +554,121 @@ export function IsolatedBuildingView({
 
         setIsLoading(false);
       },
-
       (progressEvent) => {
         if (disposed || !progressEvent.total) return;
-
         const pct = Math.min(
           99,
-          Math.round(
-            (progressEvent.loaded / progressEvent.total) * 100
-          )
+          Math.round((progressEvent.loaded / progressEvent.total) * 100)
         );
-
         setLoadingText(`Loading 3D building (${pct}%)…`);
       },
-
       () => {
         if (disposed) return;
-
         setError('Failed to load building 3D model.');
         setIsLoading(false);
       }
     );
 
-    // Resize handling
     const handleResize = () => {
       if (!container || disposed) return;
-
       const nextW = Math.max(1, container.clientWidth);
       const nextH = Math.max(1, container.clientHeight);
-
       camera.aspect = nextW / nextH;
       camera.updateProjectionMatrix();
-
       renderer.setSize(nextW, nextH);
     };
 
     const resizeObserver = new ResizeObserver(handleResize);
     resizeObserver.observe(container);
 
-    // Animation loop
+    const projVecA = new THREE.Vector3();
+    const projVecB = new THREE.Vector3();
+    const markerVec = new THREE.Vector3();
     let lastReportedDeg = 0;
+
+    const projectMarkerButtons = () => {
+      camera.updateMatrixWorld();
+      const cW = container.clientWidth;
+      const cH = container.clientHeight;
+      const bSize = buildingSizeRef.current;
+      const bMaxDim = buildingMaxDimRef.current;
+      const markerX = bSize.x / 2 + bMaxDim * 0.025;
+
+      // Measure current screen pixel spacing for one physical residential storey
+      const ySampleMid = computePhysicalFloorY(16, bSize.y);
+      const ySampleNext = computePhysicalFloorY(17, bSize.y);
+      projVecA.set(markerX, ySampleMid, 0).project(camera);
+      projVecB.set(markerX, ySampleNext, 0).project(camera);
+      const storeyPitchPx = Math.abs(
+        ((-projVecA.y * 0.5 + 0.5) * cH) - ((-projVecB.y * 0.5 + 0.5) * cH)
+      );
+
+      let btnSize = 26;
+      let staggerCols = 1;
+      let staggerStep = 0;
+      let fontSize = '11px';
+
+      if (storeyPitchPx < 11.5) {
+        btnSize = 18;
+        staggerCols = 3;
+        staggerStep = 20;
+        fontSize = '9.5px';
+      } else if (storeyPitchPx < 26) {
+        btnSize = 20;
+        staggerCols = 2;
+        staggerStep = 22;
+        fontSize = '10px';
+      }
+
+      const markers = markerDataRef.current;
+      for (let i = 0; i < markers.length; i += 1) {
+        const marker = markers[i];
+        const element = markerRefsMap.current.get(marker.floorNumber);
+        if (!element) continue;
+
+        markerVec.set(markerX, marker.y, 0);
+        const projected = markerVec.project(camera);
+
+        const visible =
+          projected.z >= -1 &&
+          projected.z <= 1 &&
+          projected.x >= -1 &&
+          projected.x <= 1 &&
+          projected.y >= -1 &&
+          projected.y <= 1;
+
+        element.style.display = visible ? 'flex' : 'none';
+
+        if (visible) {
+          const rawX = (projected.x * 0.5 + 0.5) * cW;
+          const rawY = (-projected.y * 0.5 + 0.5) * cH;
+
+          const staggerCol = staggerCols > 1 ? marker.floorNumber % staggerCols : 0;
+          const offsetX = staggerCol * staggerStep;
+          const clampedX = Math.max(
+            btnSize / 2 + 8,
+            Math.min(cW - btnSize / 2 - 8, rawX + offsetX)
+          );
+          const clampedY = Math.max(
+            btnSize / 2 + 8,
+            Math.min(cH - btnSize / 2 - 8, rawY)
+          );
+
+          element.style.width = `${btnSize}px`;
+          element.style.height = `${btnSize}px`;
+          element.style.fontSize = fontSize;
+          element.style.left = `${clampedX}px`;
+          element.style.top = `${clampedY}px`;
+        }
+      }
+    };
+
+    updateMarkersFnRef.current = projectMarkerButtons;
+
     const animate = () => {
       if (disposed) return;
 
-      if (!modalOpenRef.current && isActiveRef.current) {
+      if (isActiveRef.current) {
         controls.update();
 
         if (buildingLoadedRef.current && onAzimuthChangeRef.current) {
@@ -319,47 +680,7 @@ export function IsolatedBuildingView({
           }
         }
 
-        // Fixed marker column beside the building.
-        // This position never changes when the camera rotates.
-        const markerX =
-          buildingSize.x / 2 + buildingMaxDim * 0.025;
-
-        markerDataRef.current.forEach((marker, index) => {
-          const element = markerRefs.current[index];
-
-          if (!element) return;
-
-          const worldPosition = new THREE.Vector3(
-            markerX,
-            marker.y,
-            0
-          );
-
-          // Project fixed 3D position into screen coordinates
-          const projected = worldPosition.project(camera);
-
-          const visible =
-            projected.z >= -1 &&
-            projected.z <= 1 &&
-            projected.x >= -1 &&
-            projected.x <= 1 &&
-            projected.y >= -1 &&
-            projected.y <= 1;
-
-          element.style.display = visible ? 'flex' : 'none';
-
-          if (visible) {
-            const x =
-              (projected.x * 0.5 + 0.5) * container.clientWidth;
-
-            const y =
-              (-projected.y * 0.5 + 0.5) * container.clientHeight;
-
-            element.style.left = `${x}px`;
-            element.style.top = `${y}px`;
-          }
-        });
-
+        projectMarkerButtons();
         renderer.render(scene, camera);
       }
 
@@ -368,19 +689,22 @@ export function IsolatedBuildingView({
 
     rafId = requestAnimationFrame(animate);
 
-    // Cleanup
     return () => {
       disposed = true;
-
-      if (rafId !== null) {
-        cancelAnimationFrame(rafId);
-      }
+      if (rafId !== null) cancelAnimationFrame(rafId);
 
       resizeObserver.disconnect();
+      updateMarkersFnRef.current = null;
       controlsRef.current = null;
       cameraRef.current = null;
       buildingLoadedRef.current = false;
       controls.dispose();
+
+      scene.environment = null;
+      scene.background = null;
+      activeHdriTexture?.dispose();
+      activeEnvTarget?.dispose();
+      pmremGenerator.dispose();
 
       if (loadedModel) {
         const geometries = new Set();
@@ -388,34 +712,24 @@ export function IsolatedBuildingView({
         const textures = new Set();
 
         loadedModel.traverse((obj) => {
-          if (obj.geometry) {
-            geometries.add(obj.geometry);
-          }
-
+          if (obj.geometry) geometries.add(obj.geometry);
           if (obj.material) {
-            const mats = Array.isArray(obj.material)
-              ? obj.material
-              : [obj.material];
-
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
             mats.forEach((mat) => {
               materials.add(mat);
-
               Object.values(mat).forEach((val) => {
-                if (val && val.isTexture) {
-                  textures.add(val);
-                }
+                if (val && val.isTexture) textures.add(val);
               });
             });
           }
         });
 
-        geometries.forEach((geometry) => geometry.dispose());
-        materials.forEach((material) => material.dispose());
-        textures.forEach((texture) => texture.dispose());
+        geometries.forEach((g) => g.dispose());
+        materials.forEach((m) => m.dispose());
+        textures.forEach((t) => t.dispose());
       }
 
       renderer.dispose();
-
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);
       }
@@ -426,44 +740,43 @@ export function IsolatedBuildingView({
     <div className="relative h-full w-full touch-none bg-black">
       <div ref={containerRef} className="h-full w-full" />
 
-      {/* Floor buttons */}
-      <div className="pointer-events-none absolute inset-0 z-10">
-        {floorButtons.map((floor, index) => {
-          const isSelected = selectedFloor === floor.id;
-          const isTextButton = floor.id === 0 || floor.id === 1;
+      {/* Floor projection buttons keyed stably by physical floorNumber */}
+      <div
+        aria-label="Residential floor markers"
+        className="pointer-events-none absolute inset-0 z-10 overflow-hidden"
+      >
+        {visibleFloorMarkers.map((floor) => {
+          const isSelected = selectedFloor === floor.floorNumber;
+          const { statusMeta } = floor;
 
           return (
             <button
-              key={floor.id}
+              key={floor.floorNumber}
               type="button"
+              data-floor-number={floor.floorNumber}
+              data-availability={floor.availability}
               ref={(element) => {
-                markerRefs.current[index] = element;
+                if (element) {
+                  markerRefsMap.current.set(floor.floorNumber, element);
+                } else {
+                  markerRefsMap.current.delete(floor.floorNumber);
+                }
               }}
-              onClick={() => setSelectedFloor(floor.id)}
-              aria-label={floor.label}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => handleFloorButtonClick(floor)}
+              aria-label={floor.ariaLabel}
               aria-pressed={isSelected}
-              title={floor.label}
-              className={`
-                glass-surface
-                absolute
-                -translate-x-1/2
-                -translate-y-1/2
-                pointer-events-auto
-                flex items-center justify-center
-                text-white text-xs font-medium
-                transition duration-180
-                active:scale-95
-                ${
-                  isTextButton
-                    ? 'rounded-[12px] px-2.5 py-1'
-                    : 'h-7 w-7 rounded-full'
-                }
-                ${
-                  isSelected
-                    ? '!border-white/80 !bg-white/28 shadow-lg'
-                    : 'hover:!bg-white/20'
-                }
-              `}
+              title={floor.ariaLabel}
+              style={{
+                backgroundColor: isSelected
+                  ? 'rgba(41, 43, 46, 0.92)'
+                  : statusMeta.bgTint,
+                borderColor: isSelected ? '#FFFFFF' : statusMeta.borderColor,
+                boxShadow: isSelected
+                  ? `0 0 0 2px rgba(255,255,255,0.45), 0 4px 14px rgba(0,0,0,0.45)`
+                  : `0 0 10px ${statusMeta.glowColor}, 0 2px 8px rgba(0,0,0,0.35)`
+              }}
+              className="pointer-events-auto absolute hidden -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border font-semibold leading-none text-white backdrop-blur-md transition-[background-color,border-color,transform,box-shadow] duration-150 hover:scale-110 focus-visible:outline-2 focus-visible:outline-white active:scale-95"
             >
               {floor.label}
             </button>
@@ -471,49 +784,43 @@ export function IsolatedBuildingView({
         })}
       </div>
 
-      {/* Isolated Floor Modal (isolated backdrop; do not stopPropagation on pointermove/pointerup so OrbitControls receives document events) */}
-      {selectedFloor !== null && (
-        <div className="pointer-events-auto absolute inset-0 z-40 touch-none bg-black/50 backdrop-blur-[2px]">
-          <div className="absolute inset-4 flex flex-col overflow-hidden rounded-xl border border-white/20 bg-[#151515] shadow-2xl">
-            {/* Header */}
-            <div className="flex shrink-0 items-center justify-between border-b border-white/10 bg-black/80 px-5 py-3 backdrop-blur-md">
-              <h2 className="text-sm font-medium text-white">
-                {selectedFloor === 0
-                  ? 'Ground Floor'
-                  : selectedFloor === 1
-                  ? '1st Floor'
-                  : `Floor ${selectedFloor}`}
-              </h2>
-
-              <button
-                type="button"
-                onClick={() => setSelectedFloor(null)}
-                aria-label="Close floor view"
-                title="Close"
-                className="glass-button !min-h-[38px] !min-w-[64px] border border-white/20 px-3.5 text-xs font-medium"
-              >
-                Close
-              </button>
-            </div>
-
-            {/* 3D Model */}
-            <div className="min-h-0 flex-1">
-              {floorModels?.[selectedFloor]?.url ? (
-                <FloorModelViewer
-                  key={`${modelUrl}-${selectedFloor}`}
-                  modelUrl={floorModels[selectedFloor].url}
-                />
-              ) : (
-                <div className="flex h-full items-center justify-center text-sm text-white/60">
-                  No 3D model has been assigned to this floor yet.
-                </div>
-              )}
-            </div>
+      {/* Active filter chip + compact availability legend */}
+      <div className="pointer-events-none absolute bottom-[max(0.5rem,env(safe-area-inset-bottom))] left-[max(0.625rem,env(safe-area-inset-left))] z-20 flex flex-col items-start gap-2 sm:bottom-[max(1rem,env(safe-area-inset-bottom))] sm:left-[max(1rem,env(safe-area-inset-left))]">
+        {selectedApartmentType && (
+          <div
+            role="status"
+            aria-label={`Filtered by ${selectedApartmentType}`}
+            className="glass-surface pointer-events-auto inline-flex items-center gap-2 rounded-full py-1 pl-3 pr-1.5 text-xs font-medium text-white shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
+          >
+            <span>{selectedApartmentType}</span>
+            <button
+              type="button"
+              onClick={onClearApartmentType}
+              aria-label={`Clear ${selectedApartmentType} filter`}
+              title="Clear apartment filter"
+              className="flex h-5 w-5 items-center justify-center rounded-full bg-white/15 text-white transition duration-150 hover:bg-white/30 focus-visible:outline-2 focus-visible:outline-white"
+            >
+              <X className="h-3 w-3" aria-hidden="true" />
+            </button>
           </div>
-        </div>
-      )}
+        )}
 
-      
+        <div
+          aria-label="Floor availability legend"
+          className="glass-surface pointer-events-auto hidden items-center gap-3 rounded-full px-3 py-1.5 text-[11px] font-medium text-white/95 shadow-[0_6px_20px_rgba(0,0,0,0.3)] sm:inline-flex"
+        >
+          {(['available', 'reserved', 'sold']).map((statusKey) => (
+            <span key={statusKey} className="inline-flex items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                style={{ backgroundColor: STATUS_CONFIG[statusKey].color }}
+                className="h-2 w-2 rounded-full"
+              />
+              <span>{STATUS_CONFIG[statusKey].label}</span>
+            </span>
+          ))}
+        </div>
+      </div>
 
       {/* Loading overlay */}
       {isLoading && (
@@ -534,5 +841,3 @@ export function IsolatedBuildingView({
     </div>
   );
 }
-
-
