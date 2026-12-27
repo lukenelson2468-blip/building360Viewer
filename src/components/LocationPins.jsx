@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Building2, LayoutGrid, MapPin, Navigation, X } from 'lucide-react';
 import { CATEGORY_CONFIG } from '../lib/locationPins';
 import { computeDisplayedImageRect, DEFAULT_ZOOM_STATE } from '../utils/scrubberZoom';
@@ -32,6 +32,8 @@ export function LocationPins({
   onOpenApartmentsForBuilding
 }) {
   const pointerDownRef = useRef({ x: 0, y: 0 });
+  const [renderedPopover, setRenderedPopover] = useState(null);
+  const [popoverVisible, setPopoverVisible] = useState(false);
 
   const buildingsById = useMemo(
     () => new Map(buildings.map((b) => [b.id, b])),
@@ -219,13 +221,57 @@ export function LocationPins({
     zoomState?.offsetY
   ]);
 
-  if (!visible || layout.items.length === 0) {
+  const selectedItem = visible ? layout.items.find((i) => i.isSelected) || null : null;
+
+  // Smooth fade-in and fade-out for the active location pin popover
+  useEffect(() => {
+    if (selectedItem) {
+      setRenderedPopover(selectedItem);
+      const rafId = requestAnimationFrame(() => {
+        setPopoverVisible(true);
+      });
+      return () => cancelAnimationFrame(rafId);
+    }
+
+    setPopoverVisible(false);
+    const timer = window.setTimeout(() => {
+      setRenderedPopover(null);
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [selectedItem]);
+
+  // Dismiss active popup when clicking or tapping anywhere outside the popup or pin buttons
+  useEffect(() => {
+    if (!selectedPinId || typeof onSelectPin !== 'function') return undefined;
+
+    const handleOutsidePointerDown = (e) => {
+      const target = e.target;
+      if (
+        target instanceof Element &&
+        (target.closest('[data-pin-popover="true"]') ||
+          target.closest('[data-pin-trigger="true"]'))
+      ) {
+        return;
+      }
+      onSelectPin(null);
+    };
+
+    document.addEventListener('pointerdown', handleOutsidePointerDown, { capture: true });
+    return () => {
+      document.removeEventListener('pointerdown', handleOutsidePointerDown, { capture: true });
+    };
+  }, [selectedPinId, onSelectPin]);
+
+  if (!visible && !renderedPopover) {
     return null;
   }
 
-  const selectedItem = layout.items.find((i) => i.isSelected) || null;
-  const cW = layout.displayedBounds?.cW || 0;
-  const cH = layout.displayedBounds?.cH || 0;
+  if (layout.items.length === 0 && !renderedPopover) {
+    return null;
+  }
+
+  const cW = layout.displayedBounds?.cW || containerSize?.width || 0;
+  const cH = layout.displayedBounds?.cH || containerSize?.height || 0;
   const isCompactViewport = cW < 640 || cH < 500;
 
   const handlePinPointerDown = (e) => {
@@ -242,13 +288,62 @@ export function LocationPins({
     onSelectPin(selectedPinId === pinId ? null : pinId);
   };
 
-  const selectedMatchedBuilding = selectedItem?.pin.buildingId
-    ? buildingsById.get(selectedItem.pin.buildingId) ?? null
+  const activePopoverItem = selectedItem || renderedPopover;
+  const selectedMatchedBuilding = activePopoverItem?.pin.buildingId
+    ? buildingsById.get(activePopoverItem.pin.buildingId) ?? null
     : null;
 
-  const selectedCategoryInfo = selectedItem
-    ? CATEGORY_CONFIG[selectedItem.pin.category] ?? CATEGORY_CONFIG.general
+  const selectedCategoryInfo = activePopoverItem
+    ? CATEGORY_CONFIG[activePopoverItem.pin.category] ?? CATEGORY_CONFIG.general
     : null;
+
+  let popoverStyle = null;
+  if (activePopoverItem && cW > 0 && cH > 0) {
+    const bulletsCount = activePopoverItem.pin.bulletPoints?.length || 0;
+    const popupWidth = Math.min(300, Math.max(220, cW - 24));
+    const halfW = popupWidth / 2;
+    const leftPx = clamp(
+      activePopoverItem.anchorX,
+      halfW + 12,
+      Math.max(halfW + 12, cW - halfW - 12)
+    );
+
+    const safeTop = isCompactViewport ? 52 : 76;
+    const safeBottom = isCompactViewport ? 64 : 84;
+    const availH = Math.max(120, cH - safeTop - safeBottom);
+    const estH = Math.min(
+      availH,
+      bulletsCount > 0 ? Math.min(300, 74 + bulletsCount * 24) : 138
+    );
+
+    let topPx;
+    let translateY;
+    if (activePopoverItem.anchorY - 20 - estH >= safeTop) {
+      topPx = activePopoverItem.anchorY - 20;
+      translateY = '-100%';
+    } else if (activePopoverItem.anchorY + 20 + estH <= cH - safeBottom) {
+      topPx = activePopoverItem.anchorY + 20;
+      translateY = '0%';
+    } else {
+      topPx = safeTop + availH / 2;
+      translateY = '-50%';
+    }
+
+    popoverStyle = {
+      width: `${popupWidth}px`,
+      maxHeight: `${availH}px`,
+      left: `${leftPx}px`,
+      top: `${topPx}px`,
+      transform: `translate3d(-50%, ${translateY}, 0) scale(${popoverVisible ? 1 : 0.96})`
+    };
+  }
+
+  const showCategorySubtitle =
+    activePopoverItem &&
+    (Boolean(activePopoverItem.pin.distance) ||
+      (selectedCategoryInfo?.label &&
+        selectedCategoryInfo.label.toLowerCase() !==
+          activePopoverItem.pin.label.toLowerCase()));
 
   return (
     <div
@@ -421,30 +516,22 @@ export function LocationPins({
       })}
 
       {/* Compact Frosted-Glass Info Popover for Selected Pin */}
-      {selectedItem && (
+      {activePopoverItem && popoverStyle && (
         <div
           data-no-scrub="true"
+          data-pin-popover="true"
+          data-pin-popover-id={activePopoverItem.pin.id}
           role="dialog"
-          aria-label={`${selectedItem.pin.label} details`}
-          style={{
-            left: `${clamp(
-              selectedItem.anchorX,
-              isCompactViewport ? 140 : 164,
-              Math.max(isCompactViewport ? 140 : 164, cW - (isCompactViewport ? 140 : 164))
-            )}px`,
-            top: `${
-              selectedItem.anchorY > cH * 0.55
-                ? clamp(selectedItem.anchorY - 24, 96, cH - 72)
-                : clamp(selectedItem.anchorY + 24, 80, cH - 180)
-            }px`,
-            transform:
-              selectedItem.anchorY > cH * 0.55
-                ? 'translate3d(-50%, -100%, 0)'
-                : 'translate3d(-50%, 0, 0)'
-          }}
-          className="glass-surface pointer-events-auto absolute z-40 w-[min(272px,calc(100%-2rem))] rounded-[18px] p-3.5 text-white shadow-[0_14px_34px_rgba(0,0,0,0.38)]"
+          aria-label={`${activePopoverItem.pin.label} details`}
+          aria-hidden={!popoverVisible}
+          style={popoverStyle}
+          className={`glass-surface absolute z-40 flex flex-col overflow-hidden rounded-[18px] p-3.5 text-left text-white shadow-[0_14px_34px_rgba(0,0,0,0.42)] transition-[opacity,transform] duration-180 ease-out ${
+            popoverVisible
+              ? 'pointer-events-auto opacity-100'
+              : 'pointer-events-none opacity-0'
+          }`}
         >
-          <div className="flex items-start justify-between gap-2">
+          <div className="flex shrink-0 items-start justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/15">
                 {(() => {
@@ -454,12 +541,16 @@ export function LocationPins({
               </span>
               <div className="min-w-0">
                 <h4 className="truncate text-xs font-semibold text-white sm:text-sm">
-                  {selectedItem.pin.label}
+                  {activePopoverItem.pin.label}
                 </h4>
-                <p className="text-[11px] text-white/75">
-                  {selectedCategoryInfo?.label}
-                  {selectedItem.pin.distance ? ` · ${selectedItem.pin.distance}` : ''}
-                </p>
+                {showCategorySubtitle && (
+                  <p className="text-[11px] text-white/75">
+                    {selectedCategoryInfo?.label}
+                    {activePopoverItem.pin.distance
+                      ? ` · ${activePopoverItem.pin.distance}`
+                      : ''}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -468,27 +559,46 @@ export function LocationPins({
               onClick={() => onSelectPin(null)}
               aria-label="Close location details"
               title="Close"
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/12 text-white transition hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-white"
+              className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/12 text-white transition hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-white"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
 
-          {selectedItem.pin.description && (
-            <p className="mt-2 text-[11px] leading-relaxed text-white/85">
-              {selectedItem.pin.description}
-            </p>
-          )}
+          <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
+            {activePopoverItem.pin.bulletPoints &&
+              activePopoverItem.pin.bulletPoints.length > 0 && (
+                <ul className="mt-2.5 space-y-1.5 text-left text-[11px] leading-snug text-white/90 sm:text-xs">
+                  {activePopoverItem.pin.bulletPoints.map((point, index) => (
+                    <li key={index} className="flex items-start gap-2">
+                      <span
+                        aria-hidden="true"
+                        className="mt-[6px] h-1 w-1 shrink-0 rounded-full bg-white/80"
+                      />
+                      <span className="min-w-0 break-words">{point}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
 
-          {selectedItem.pin.distance && !selectedItem.pin.description && (
-            <p className="mt-2 flex items-center gap-1 text-[11px] text-white/85">
-              <Navigation className="h-3 w-3" aria-hidden="true" />
-              <span>{selectedItem.pin.distance} away</span>
-            </p>
-          )}
+            {activePopoverItem.pin.description && (
+              <p className="mt-2 text-left text-[11px] leading-relaxed text-white/85">
+                {activePopoverItem.pin.description}
+              </p>
+            )}
+
+            {activePopoverItem.pin.distance &&
+              !activePopoverItem.pin.description &&
+              !(activePopoverItem.pin.bulletPoints?.length > 0) && (
+                <p className="mt-2 flex items-center gap-1 text-[11px] text-white/85">
+                  <Navigation className="h-3 w-3" aria-hidden="true" />
+                  <span>{activePopoverItem.pin.distance} away</span>
+                </p>
+              )}
+          </div>
 
           {selectedMatchedBuilding && (
-            <div className="mt-2.5 flex items-center gap-1.5 border-t border-white/15 pt-2.5">
+            <div className="mt-2.5 flex shrink-0 items-center gap-1.5 border-t border-white/15 pt-2.5">
               {onNavigateToBuilding && (
                 <button
                   type="button"

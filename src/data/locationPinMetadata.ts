@@ -1,5 +1,8 @@
 export type PinCategory =
   | 'building'
+  | 'security'
+  | 'amenity'
+  | 'recreation'
   | 'hospital'
   | 'school'
   | 'shopping'
@@ -16,6 +19,7 @@ export interface PinMetadataOverride {
   label?: string;
   category?: PinCategory;
   description?: string;
+  bulletPoints?: string[];
   distance?: string;
   buildingId?: string;
   enabled?: boolean;
@@ -26,6 +30,46 @@ export interface PinMetadataOverride {
  * `location-pins.json` coordinates so regenerating coordinates never overwrites UI metadata.
  */
 export const LOCATION_PIN_METADATA: Record<string, PinMetadataOverride> = {
+  POI_Security: {
+    label: 'Security',
+    category: 'security',
+    bulletPoints: [
+      'CCTV surveillance',
+      'Access Controlled Lobby',
+      'Boom Barrier',
+      'Bio Metric Tenant Entry',
+      'Video door phone with CCTV input',
+      'On demand Guest Access from VDP',
+      'Bio metric Apartment main door lock',
+      '24hrs Security guards'
+    ]
+  },
+  POI_ClubHouse: {
+    label: 'ClubHouse',
+    category: 'amenity',
+    bulletPoints: [
+      'Table Tennis',
+      'Pool Table',
+      'Foosball Table',
+      'Video Games',
+      'Chess'
+    ]
+  },
+  POI_FootBlall_turf: {
+    label: 'Football Turf',
+    category: 'recreation',
+    description: 'All-weather artificial turf pitch for community sports and fitness.'
+  },
+  POI_Ground_Lobby: {
+    label: 'Ground Lobby',
+    category: 'entrance',
+    description: 'Grand double-height entrance lobby with concierge desk and access control.'
+  },
+  POI_Swimming_pool: {
+    label: 'Swimming Pool',
+    category: 'recreation',
+    description: 'Temperature-controlled resident swimming pool with sun deck.'
+  },
   POI_Hospital: {
     label: 'City Hospital',
     category: 'hospital',

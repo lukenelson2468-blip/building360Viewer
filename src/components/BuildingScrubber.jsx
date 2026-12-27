@@ -233,6 +233,9 @@ export function BuildingScrubber({
 
     const pinchResult = landscapeZoomCtrl.handlePinchPointerDown(e);
     if (pinchResult.startedPinch) {
+      if (selectedPinId) {
+        onSelectPin?.(null);
+      }
       dragStateRef.current = {
         active: false,
         pointerId: null,
@@ -247,6 +250,10 @@ export function BuildingScrubber({
     if (pinchResult.consumed) return;
 
     const startedOnPin = Boolean(e.target.closest('[data-pin-trigger="true"]'));
+
+    if (!startedOnPin && selectedPinId) {
+      onSelectPin?.(null);
+    }
 
     dragStateRef.current = {
       active: true,
@@ -281,6 +288,9 @@ export function BuildingScrubber({
       if (dist <= 6) {
         return;
       }
+      if (selectedPinId) {
+        onSelectPin?.(null);
+      }
       setIsDragging(true);
       drag.lastX = e.clientX;
       try {
@@ -295,6 +305,9 @@ export function BuildingScrubber({
     drag.lastX = e.clientX;
 
     if (Math.abs(deltaX) > 0) {
+      if (selectedPinId) {
+        onSelectPin?.(null);
+      }
       if (!hasInteracted && Math.abs(deltaX) >= 2) {
         setHasInteracted(true);
       }

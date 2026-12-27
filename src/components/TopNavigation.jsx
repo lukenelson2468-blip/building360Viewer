@@ -24,7 +24,9 @@ export function TopNavigation({
   availableCategories = [],
   visibleCategories,
   onToggleCategory,
-  onResetCategories
+  onResetCategories,
+  apartmentsButtonRef,
+  highlightApartments = false
 }) {
   const isLandscape = viewMode === 'landscape';
   const isBuilding = viewMode === 'building';
@@ -133,7 +135,9 @@ export function TopNavigation({
 
       {enableApartments && (
         <button
+          ref={apartmentsButtonRef}
           type="button"
+          data-apartments-trigger="true"
           onClick={onToggleCarousel}
           aria-pressed={isCarouselOpen}
           aria-label={isCarouselOpen ? 'Close apartments' : 'Open apartments'}
@@ -142,7 +146,11 @@ export function TopNavigation({
             isCompactLandscape
               ? 'h-[44px] w-[44px] p-0'
               : '!min-w-0 gap-1 px-2 py-2 text-[11px] font-medium sm:min-w-[44px] sm:gap-2 sm:px-3.5 sm:text-[13px]'
-          } ${isCarouselOpen ? 'glass-button--active' : ''}`}
+          } ${isCarouselOpen ? 'glass-button--active' : ''} ${
+            highlightApartments
+              ? 'ring-2 ring-white/85 shadow-[0_0_20px_rgba(255,255,255,0.45)]'
+              : ''
+          }`}
         >
           <LayoutGrid
             className={`shrink-0 text-white ${
@@ -160,8 +168,8 @@ export function TopNavigation({
             type="button"
             onClick={onTogglePins}
             aria-pressed={pinsVisible}
-            aria-label={pinsVisible ? 'Hide location pins' : 'Show location pins'}
-            title={pinsVisible ? 'Hide location pins' : 'Show location pins'}
+            aria-label="Location Pins"
+            title="Location Pins"
             className={`glass-button shrink-0 whitespace-nowrap ${
               isCompactLandscape
                 ? 'h-[44px] w-[44px] p-0'

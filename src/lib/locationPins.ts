@@ -4,13 +4,16 @@ import {
   Coffee,
   DoorOpen,
   GraduationCap,
+  Home,
   Hospital,
   MapPin,
   Plane,
+  ShieldCheck,
   ShoppingCart,
   TrainFront,
   Trees,
   Utensils,
+  Waves,
   type LucideIcon
 } from 'lucide-react';
 import rawPinsData from '../data/location-pins.json';
@@ -32,6 +35,7 @@ export interface NormalizedPin {
   label: string;
   category: PinCategory;
   description?: string;
+  bulletPoints?: string[];
   distance?: string;
   buildingId?: string;
   enabled: boolean;
@@ -51,6 +55,9 @@ export const CATEGORY_CONFIG: Record<
   { label: string; icon: LucideIcon }
 > = {
   building: { label: 'Building', icon: Building2 },
+  security: { label: 'Security', icon: ShieldCheck },
+  amenity: { label: 'Amenities', icon: Home },
+  recreation: { label: 'Recreation', icon: Waves },
   hospital: { label: 'Hospital', icon: Hospital },
   school: { label: 'School', icon: GraduationCap },
   shopping: { label: 'Shopping', icon: ShoppingCart },
@@ -120,6 +127,12 @@ export function parseLocationPinsDataset(
 
     const description =
       override.description ?? (typeof p.description === 'string' ? p.description : undefined);
+    const rawBullets = override.bulletPoints ?? (Array.isArray(p.bulletPoints) ? p.bulletPoints : undefined);
+    const bulletPoints = rawBullets
+      ? rawBullets
+          .filter((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0)
+          .map((entry) => entry.trim())
+      : undefined;
     const distance =
       override.distance ?? (typeof p.distance === 'string' ? p.distance : undefined);
     const buildingId =
@@ -134,6 +147,7 @@ export function parseLocationPinsDataset(
       label,
       category,
       description,
+      bulletPoints: bulletPoints && bulletPoints.length > 0 ? bulletPoints : undefined,
       distance,
       buildingId,
       enabled,

@@ -9,6 +9,7 @@ import { BrandingBadge } from './BrandingBadge';
 import { CompassOverlay } from './CompassOverlay';
 import { BottomControls } from './BottomControls';
 import { ApartmentCarousel } from './ApartmentCarousel';
+import { ApartmentOnboardingHint } from './ApartmentOnboardingHint';
 import { FullscreenOnboarding } from './FullscreenOnboarding';
 import { computeSheetMetrics } from './FloorPlanViewer';
 import { getApartmentMedia } from '../lib/imageSequences';
@@ -22,6 +23,8 @@ import {
 import { DEFAULT_ZOOM_STATE } from '../utils/scrubberZoom';
 
 const ONBOARDING_DISMISSED_KEY = 'fullscreen_onboarding_dismissed';
+const APARTMENT_HINT_DISMISSED_KEY = 'apartment_onboarding_hint_dismissed';
+const APARTMENT_HINT_DELAY_MS = 650;
 
 export function ViewerLayout({ projectId }) {
   const { normalizedAngle, resetToNorth: resetLandscapeNorth } = useBuilding();
@@ -31,6 +34,8 @@ export function ViewerLayout({ projectId }) {
   const viewerRef = useRef(null);
   const measureRafRef = useRef(null);
   const landscapeZoomActionsRef = useRef(null);
+  const apartmentsButtonRef = useRef(null);
+  const apartmentHintTimerRef = useRef(null);
 
   const [viewMode, setViewMode] = useState('landscape');
   const [landscapeZoom, setLandscapeZoom] = useState(DEFAULT_ZOOM_STATE);
@@ -47,6 +52,7 @@ export function ViewerLayout({ projectId }) {
   const [sheetSnap, setSheetSnap] = useState('collapsed');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [showApartmentHint, setShowApartmentHint] = useState(false);
   const [showRotateHint, setShowRotateHint] = useState(false);
   const [buildingResetTrigger, setBuildingResetTrigger] = useState(0);
   const [buildingAzimuth, setBuildingAzimuth] = useState(0);
@@ -66,6 +72,15 @@ export function ViewerLayout({ projectId }) {
   const enableApartments = viewerSettings?.enableApartments ?? true;
   const enableFullscreen = viewerSettings?.enableFullscreen ?? true;
   const enable360 = viewerSettings?.enable360 ?? true;
+
+  const showOnboardingRef = useRef(showOnboarding);
+  showOnboardingRef.current = showOnboarding;
+  const isCarouselOpenRef = useRef(isCarouselOpen);
+  isCarouselOpenRef.current = isCarouselOpen;
+  const enableApartmentsRef = useRef(enableApartments);
+  enableApartmentsRef.current = enableApartments;
+  const landscapeScaleRef = useRef(landscapeZoom.scale);
+  landscapeScaleRef.current = landscapeZoom.scale;
 
   // Initialize building selection and viewer mode when project loads or changes
   useEffect(() => {
@@ -421,6 +436,7 @@ export function ViewerLayout({ projectId }) {
 
       setSelectedBuildingId(nextBuilding ? nextBuilding.id : null);
       setBuildingAzimuth(0);
+      setSelectedPinId(null);
       setSelectedApartmentType(null);
       setSelectedFloor(null);
       setIsInterestFormOpen(false);
@@ -531,6 +547,79 @@ export function ViewerLayout({ projectId }) {
     return false;
   }, [scheduleMeasure]);
 
+  const dismissApartmentHint = useCallback(() => {
+    if (apartmentHintTimerRef.current !== null) {
+      window.clearTimeout(apartmentHintTimerRef.current);
+      apartmentHintTimerRef.current = null;
+    }
+    setShowApartmentHint(false);
+    try {
+      sessionStorage.setItem(APARTMENT_HINT_DISMISSED_KEY, '1');
+    } catch {
+      // Ignore sessionStorage restrictions
+    }
+  }, []);
+
+  const scheduleApartmentHint = useCallback(() => {
+    if (!enableApartmentsRef.current || isCarouselOpenRef.current) return;
+
+    let alreadyShown = false;
+    try {
+      alreadyShown = sessionStorage.getItem(APARTMENT_HINT_DISMISSED_KEY) === '1';
+    } catch {
+      alreadyShown = false;
+    }
+    if (alreadyShown) return;
+
+    if (apartmentHintTimerRef.current !== null) {
+      window.clearTimeout(apartmentHintTimerRef.current);
+    }
+
+    apartmentHintTimerRef.current = window.setTimeout(() => {
+      apartmentHintTimerRef.current = null;
+      if (!enableApartmentsRef.current || isCarouselOpenRef.current || showOnboardingRef.current) {
+        return;
+      }
+      let dismissedNow = false;
+      try {
+        dismissedNow = sessionStorage.getItem(APARTMENT_HINT_DISMISSED_KEY) === '1';
+      } catch {
+        dismissedNow = false;
+      }
+      if (!dismissedNow) {
+        setShowApartmentHint(true);
+      }
+    }, APARTMENT_HINT_DELAY_MS);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (apartmentHintTimerRef.current !== null) {
+        window.clearTimeout(apartmentHintTimerRef.current);
+        apartmentHintTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  // Dismiss apartment onboarding hint on any subsequent user interaction
+  useEffect(() => {
+    if (!showApartmentHint) return undefined;
+
+    const handleUserInteraction = () => {
+      dismissApartmentHint();
+    };
+
+    document.addEventListener('pointerdown', handleUserInteraction, { capture: true });
+    document.addEventListener('wheel', handleUserInteraction, { capture: true, passive: true });
+    document.addEventListener('keydown', handleUserInteraction, { capture: true });
+
+    return () => {
+      document.removeEventListener('pointerdown', handleUserInteraction, { capture: true });
+      document.removeEventListener('wheel', handleUserInteraction, { capture: true });
+      document.removeEventListener('keydown', handleUserInteraction, { capture: true });
+    };
+  }, [showApartmentHint, dismissApartmentHint]);
+
   useEffect(() => {
     const handleFullscreenChange = () => {
       const fsActive = Boolean(
@@ -538,11 +627,15 @@ export function ViewerLayout({ projectId }) {
       );
       setIsFullscreen(fsActive);
       if (fsActive) {
+        const wasOnboardingOpen = showOnboardingRef.current;
         setShowOnboarding(false);
         try {
           sessionStorage.setItem(ONBOARDING_DISMISSED_KEY, '1');
         } catch {
           // Ignore sessionStorage restrictions
+        }
+        if (wasOnboardingOpen) {
+          scheduleApartmentHint();
         }
       } else {
         setShowRotateHint(false);
@@ -556,7 +649,7 @@ export function ViewerLayout({ projectId }) {
       document.removeEventListener('fullscreenchange', handleFullscreenChange);
       document.removeEventListener('webkitfullscreenchange', handleFullscreenChange);
     };
-  }, [releaseOrientationLock, scheduleMeasure]);
+  }, [releaseOrientationLock, scheduleMeasure, scheduleApartmentHint]);
 
   useEffect(() => {
     if (!project || !enableFullscreen) {
@@ -583,13 +676,17 @@ export function ViewerLayout({ projectId }) {
   }, [project, enableFullscreen]);
 
   const dismissOnboarding = useCallback(() => {
+    const wasOpen = showOnboardingRef.current;
     setShowOnboarding(false);
     try {
       sessionStorage.setItem(ONBOARDING_DISMISSED_KEY, '1');
     } catch {
       // Ignore sessionStorage restrictions
     }
-  }, []);
+    if (wasOpen) {
+      scheduleApartmentHint();
+    }
+  }, [scheduleApartmentHint]);
 
   const handleResetNorth = useCallback(() => {
     if (viewMode === 'building') {
@@ -605,6 +702,14 @@ export function ViewerLayout({ projectId }) {
       ...prev,
       [typeKey]: nextZoom
     }));
+  }, []);
+
+  const handleLandscapeZoomChange = useCallback((nextZoom) => {
+    const nextScale = nextZoom?.scale ?? 1;
+    if (Math.abs(nextScale - landscapeScaleRef.current) > 1e-4) {
+      setSelectedPinId(null);
+    }
+    setLandscapeZoom(nextZoom);
   }, []);
 
   const handleLandscapeZoomIn = useCallback(() => {
@@ -778,6 +883,8 @@ export function ViewerLayout({ projectId }) {
                     visibleCategories={visibleCategories}
                     onToggleCategory={handleTogglePinCategory}
                     onResetCategories={handleResetPinCategories}
+                    apartmentsButtonRef={apartmentsButtonRef}
+                    highlightApartments={showApartmentHint && !showOnboarding}
                   />
                 </div>
               )}
@@ -804,6 +911,8 @@ export function ViewerLayout({ projectId }) {
                   visibleCategories={visibleCategories}
                   onToggleCategory={handleTogglePinCategory}
                   onResetCategories={handleResetPinCategories}
+                  apartmentsButtonRef={apartmentsButtonRef}
+                  highlightApartments={showApartmentHint && !showOnboarding}
                 />
 
                 <div className="flex shrink-0 items-center justify-end md:min-w-[140px]">
@@ -863,7 +972,7 @@ export function ViewerLayout({ projectId }) {
             onNavigateToBuilding={handleNavigatePinToBuilding}
             onOpenApartmentsForBuilding={handleOpenApartmentsFromPin}
             landscapeZoom={landscapeZoom}
-            onLandscapeZoomChange={setLandscapeZoom}
+            onLandscapeZoomChange={handleLandscapeZoomChange}
             landscapeZoomActionsRef={landscapeZoomActionsRef}
             apartmentZoomByType={apartmentZoomByType}
             onApartmentZoomChange={handleApartmentZoomChange}
@@ -885,6 +994,13 @@ export function ViewerLayout({ projectId }) {
           <FullscreenOnboarding
             visible={showOnboarding}
             onDismiss={dismissOnboarding}
+          />
+
+          <ApartmentOnboardingHint
+            visible={showApartmentHint && enableApartments && !showOnboarding}
+            targetRef={apartmentsButtonRef}
+            containerRef={viewerRef}
+            isCompactLandscape={isCompactHeight}
           />
 
           <BottomControls
