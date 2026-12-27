@@ -9,6 +9,15 @@ import {
 // (East 90° -> North 0° -> West 270° -> South 180°).
 export const LANDSCAPE_START_HEADING = 90;
 export const LANDSCAPE_HEADING_DIRECTION = -1; // -1 = counterclockwise, +1 = clockwise
+export const DRAG_PROMPT_DISMISSED_KEY = 'landscape_drag_prompt_dismissed';
+
+function readDragPromptDismissed() {
+  try {
+    return sessionStorage.getItem(DRAG_PROMPT_DISMISSED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 const BuildingContext = createContext(null);
 
@@ -18,11 +27,24 @@ export function BuildingProvider({ children }) {
   // Frame progress angle in [0, 360) degrees mapped directly to frame indices 0..(count - 1).
   // Kept independent of LANDSCAPE_START_HEADING so initial frame 0 and location pins stay exact.
   const [frameAngleDeg, setFrameAngleDeg] = useState(0);
-  const [hasInteracted, setHasInteracted] = useState(false);
+  const [hasInteracted, setHasInteractedState] = useState(readDragPromptDismissed);
+
+  const setHasInteracted = useCallback((nextValue) => {
+    setHasInteractedState((prev) => {
+      const resolved = typeof nextValue === 'function' ? nextValue(prev) : Boolean(nextValue);
+      if (resolved) {
+        try {
+          sessionStorage.setItem(DRAG_PROMPT_DISMISSED_KEY, '1');
+        } catch {
+          // Ignore sessionStorage restrictions
+        }
+      }
+      return resolved;
+    });
+  }, []);
 
   useEffect(() => {
     setFrameAngleDeg(0);
-    setHasInteracted(false);
   }, [images.length]);
 
   const normalizedFrameAngle = ((frameAngleDeg % 360) + 360) % 360;

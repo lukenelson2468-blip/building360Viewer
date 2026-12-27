@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { useBuilding } from '../context/BuildingContext';
 import { useProject } from '../hooks/useProject';
@@ -20,14 +20,22 @@ import {
   getApartmentsByFloor,
   getApartmentTypeCards
 } from '../utils/apartmentInventory';
+import { hasApartmentFeatureData } from '../utils/apartmentFeatureData';
 import { DEFAULT_ZOOM_STATE } from '../utils/scrubberZoom';
 
 const ONBOARDING_DISMISSED_KEY = 'fullscreen_onboarding_dismissed';
 const APARTMENT_HINT_DISMISSED_KEY = 'apartment_onboarding_hint_dismissed';
 const APARTMENT_HINT_DELAY_MS = 650;
 
+const LazyPanoramaViewer = lazy(() => import('./PanoramaViewer'));
+
 export function ViewerLayout({ projectId }) {
-  const { normalizedAngle, resetToNorth: resetLandscapeNorth } = useBuilding();
+  const {
+    normalizedAngle,
+    resetToNorth: resetLandscapeNorth,
+    hasInteracted,
+    setHasInteracted
+  } = useBuilding();
   const { project, loading: projectLoading, error: projectError } = useProject(projectId);
 
   const layoutRef = useRef(null);
@@ -47,12 +55,17 @@ export function ViewerLayout({ projectId }) {
   const [selectedFloor, setSelectedFloor] = useState(null);
   const [selectedApartmentId, setSelectedApartmentId] = useState(null);
   const [floorPlanViewMode, setFloorPlanViewMode] = useState('3d');
+  const [showApartmentFeatures, setShowApartmentFeatures] = useState(false);
+  const [selectedFeatureId, setSelectedFeatureId] = useState(null);
+  const [activePanorama, setActivePanorama] = useState(null);
   const [isInterestFormOpen, setIsInterestFormOpen] = useState(false);
   const [isFloorPlanExpanded, setIsFloorPlanExpanded] = useState(false);
   const [sheetSnap, setSheetSnap] = useState('collapsed');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showOnboarding, setShowOnboarding] = useState(false);
+  const [isFullscreenOnboardingResolved, setIsFullscreenOnboardingResolved] = useState(false);
   const [showApartmentHint, setShowApartmentHint] = useState(false);
+  const [isApartmentHintPending, setIsApartmentHintPending] = useState(false);
   const [showRotateHint, setShowRotateHint] = useState(false);
   const [buildingResetTrigger, setBuildingResetTrigger] = useState(0);
   const [buildingAzimuth, setBuildingAzimuth] = useState(0);
@@ -285,9 +298,43 @@ export function ViewerLayout({ projectId }) {
     [buildingFloorApartments]
   );
 
-  // Reserved extension point for future Features UI without adding placeholder modals today
-  const handleFeaturesClick = useCallback((_apartment) => {
-    // Future hook: open apartment features drawer/details when assets are available
+  // Toggle frame-synchronized apartment feature pins (enabled only for types with feature data)
+  const handleFeaturesClick = useCallback(
+    (apartment) => {
+      if (!hasApartmentFeatureData(apartment?.type)) return;
+      if (showApartmentFeatures) {
+        setShowApartmentFeatures(false);
+        setSelectedFeatureId(null);
+      } else {
+        setShowApartmentFeatures(true);
+      }
+    },
+    [showApartmentFeatures]
+  );
+
+  // Reset feature pin toggle & selection when switching apartment types or clearing selection
+  const activeFloorApartmentType = activeFloorApartment?.type ?? null;
+  useEffect(() => {
+    setShowApartmentFeatures(false);
+    setSelectedFeatureId(null);
+  }, [activeFloorApartmentType]);
+
+  // Clear open feature popup or panorama when switching units or leaving 3D mode
+  useEffect(() => {
+    setSelectedFeatureId(null);
+    if (floorPlanViewMode !== '3d') {
+      setActivePanorama(null);
+    }
+  }, [selectedApartmentId, floorPlanViewMode]);
+
+  const handleOpenPanorama = useCallback((panoramaConfig) => {
+    if (!panoramaConfig) return;
+    setSelectedFeatureId(null);
+    setActivePanorama(panoramaConfig);
+  }, []);
+
+  const handleClosePanorama = useCallback(() => {
+    setActivePanorama(null);
   }, []);
 
   // Dedicated CRM / backend integration hook (returns undelivered status until wired)
@@ -325,15 +372,23 @@ export function ViewerLayout({ projectId }) {
       setSelectedApartmentId(null);
       setIsInterestFormOpen(false);
       setIsFloorPlanExpanded(false);
+      setActivePanorama(null);
       setSheetSnap('collapsed');
     }
   }, [viewMode]);
 
-  // Unified Escape key hierarchy: expanded overlay -> interest form -> step down sheet / clear floor -> exit building view
+  // Unified Escape key hierarchy: panorama -> feature popup -> expanded overlay -> interest form -> step down sheet / clear floor -> exit building view
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
 
+      if (activePanorama) {
+        return;
+      }
+      if (selectedFeatureId) {
+        setSelectedFeatureId(null);
+        return;
+      }
       if (isFloorPlanExpanded) {
         setIsFloorPlanExpanded(false);
         return;
@@ -362,6 +417,8 @@ export function ViewerLayout({ projectId }) {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
+    activePanorama,
+    selectedFeatureId,
     isFloorPlanExpanded,
     isInterestFormOpen,
     viewMode,
@@ -390,21 +447,58 @@ export function ViewerLayout({ projectId }) {
     }
   }, [viewMode, pinsVisible]);
 
-  const handleTogglePinCategory = useCallback((category) => {
-    setVisibleCategories((prev) => {
-      const next = new Set(prev);
-      if (next.has(category)) {
-        next.delete(category);
-      } else {
-        next.add(category);
+  const dismissDragPrompt = useCallback(() => {
+    setHasInteracted(true);
+  }, [setHasInteracted]);
+
+  const handleSelectMode = useCallback(
+    (nextMode) => {
+      dismissDragPrompt();
+      setViewMode(nextMode);
+    },
+    [dismissDragPrompt]
+  );
+
+  const handleToggleCarousel = useCallback(() => {
+    dismissDragPrompt();
+    setIsCarouselOpen((prev) => !prev);
+  }, [dismissDragPrompt]);
+
+  const handleTogglePins = useCallback(() => {
+    dismissDragPrompt();
+    setPinsVisible((prev) => !prev);
+  }, [dismissDragPrompt]);
+
+  const handleSelectPin = useCallback(
+    (pinId) => {
+      if (pinId) {
+        dismissDragPrompt();
       }
-      return next;
-    });
-  }, []);
+      setSelectedPinId(pinId);
+    },
+    [dismissDragPrompt]
+  );
+
+  const handleTogglePinCategory = useCallback(
+    (category) => {
+      dismissDragPrompt();
+      setVisibleCategories((prev) => {
+        const next = new Set(prev);
+        if (next.has(category)) {
+          next.delete(category);
+        } else {
+          next.add(category);
+        }
+        return next;
+      });
+    },
+    [dismissDragPrompt]
+  );
 
   const handleResetPinCategories = useCallback(() => {
+    dismissDragPrompt();
     setVisibleCategories(new Set(Object.keys(CATEGORY_CONFIG)));
-  }, []);
+  }, [dismissDragPrompt]);
 
   // Reconcile apartment card order and clear invalid apartment selection when building/apartments change
   useEffect(() => {
@@ -426,6 +520,7 @@ export function ViewerLayout({ projectId }) {
 
   const handleSelectBuilding = useCallback(
     (buildingId) => {
+      dismissDragPrompt();
       if (buildingId === selectedBuildingId) return;
       const nextBuilding = buildings.find((b) => b.id === buildingId) ?? null;
       const nextIsCsv = nextBuilding?.inventorySource === 'creasent-csv';
@@ -444,7 +539,7 @@ export function ViewerLayout({ projectId }) {
       setSheetSnap('collapsed');
       setSelectedApartmentId((prev) => (prev && nextApartmentIds.has(prev) ? prev : null));
     },
-    [buildings, selectedBuildingId]
+    [buildings, selectedBuildingId, dismissDragPrompt]
   );
 
   const handleNavigatePinToBuilding = useCallback(
@@ -552,6 +647,7 @@ export function ViewerLayout({ projectId }) {
       window.clearTimeout(apartmentHintTimerRef.current);
       apartmentHintTimerRef.current = null;
     }
+    setIsApartmentHintPending(false);
     setShowApartmentHint(false);
     try {
       sessionStorage.setItem(APARTMENT_HINT_DISMISSED_KEY, '1');
@@ -575,8 +671,10 @@ export function ViewerLayout({ projectId }) {
       window.clearTimeout(apartmentHintTimerRef.current);
     }
 
+    setIsApartmentHintPending(true);
     apartmentHintTimerRef.current = window.setTimeout(() => {
       apartmentHintTimerRef.current = null;
+      setIsApartmentHintPending(false);
       if (!enableApartmentsRef.current || isCarouselOpenRef.current || showOnboardingRef.current) {
         return;
       }
@@ -629,6 +727,7 @@ export function ViewerLayout({ projectId }) {
       if (fsActive) {
         const wasOnboardingOpen = showOnboardingRef.current;
         setShowOnboarding(false);
+        setIsFullscreenOnboardingResolved(true);
         try {
           sessionStorage.setItem(ONBOARDING_DISMISSED_KEY, '1');
         } catch {
@@ -652,8 +751,11 @@ export function ViewerLayout({ projectId }) {
   }, [releaseOrientationLock, scheduleMeasure, scheduleApartmentHint]);
 
   useEffect(() => {
-    if (!project || !enableFullscreen) {
+    if (!project) return undefined;
+
+    if (!enableFullscreen) {
       setShowOnboarding(false);
+      setIsFullscreenOnboardingResolved(true);
       return undefined;
     }
 
@@ -665,9 +767,11 @@ export function ViewerLayout({ projectId }) {
     }
 
     if (dismissed || document.fullscreenElement || document.webkitFullscreenElement) {
+      setIsFullscreenOnboardingResolved(true);
       return undefined;
     }
 
+    setIsFullscreenOnboardingResolved(false);
     const timerId = setTimeout(() => {
       setShowOnboarding(true);
     }, 1500);
@@ -678,6 +782,7 @@ export function ViewerLayout({ projectId }) {
   const dismissOnboarding = useCallback(() => {
     const wasOpen = showOnboardingRef.current;
     setShowOnboarding(false);
+    setIsFullscreenOnboardingResolved(true);
     try {
       sessionStorage.setItem(ONBOARDING_DISMISSED_KEY, '1');
     } catch {
@@ -689,12 +794,13 @@ export function ViewerLayout({ projectId }) {
   }, [scheduleApartmentHint]);
 
   const handleResetNorth = useCallback(() => {
+    dismissDragPrompt();
     if (viewMode === 'building') {
       setBuildingResetTrigger((prev) => prev + 1);
     } else {
       resetLandscapeNorth();
     }
-  }, [viewMode, resetLandscapeNorth]);
+  }, [viewMode, resetLandscapeNorth, dismissDragPrompt]);
 
   const handleApartmentZoomChange = useCallback((typeKey, nextZoom) => {
     if (!typeKey) return;
@@ -704,13 +810,17 @@ export function ViewerLayout({ projectId }) {
     }));
   }, []);
 
-  const handleLandscapeZoomChange = useCallback((nextZoom) => {
-    const nextScale = nextZoom?.scale ?? 1;
-    if (Math.abs(nextScale - landscapeScaleRef.current) > 1e-4) {
-      setSelectedPinId(null);
-    }
-    setLandscapeZoom(nextZoom);
-  }, []);
+  const handleLandscapeZoomChange = useCallback(
+    (nextZoom) => {
+      const nextScale = nextZoom?.scale ?? 1;
+      if (Math.abs(nextScale - landscapeScaleRef.current) > 1e-4) {
+        setSelectedPinId(null);
+        dismissDragPrompt();
+      }
+      setLandscapeZoom(nextZoom);
+    },
+    [dismissDragPrompt]
+  );
 
   const handleLandscapeZoomIn = useCallback(() => {
     landscapeZoomActionsRef.current?.zoomIn();
@@ -729,6 +839,8 @@ export function ViewerLayout({ projectId }) {
 
     if (showOnboarding) {
       dismissOnboarding();
+    } else {
+      dismissDragPrompt();
     }
 
     const target = layoutRef.current || document.documentElement;
@@ -770,6 +882,7 @@ export function ViewerLayout({ projectId }) {
     enableFullscreen,
     showOnboarding,
     dismissOnboarding,
+    dismissDragPrompt,
     attemptLandscapeLock,
     releaseOrientationLock,
     scheduleMeasure
@@ -816,6 +929,18 @@ export function ViewerLayout({ projectId }) {
     viewMode === 'building' && sheetMetrics.isBottomSheet && !isSheetFull
       ? (sheetSnap === 'half' ? sheetMetrics.halfPx : sheetMetrics.collapsedPx) + 8
       : null;
+  const isDragPromptActive =
+    enable360 &&
+    viewMode === 'landscape' &&
+    !hasInteracted &&
+    isFullscreenOnboardingResolved &&
+    !showOnboarding &&
+    !showApartmentHint &&
+    !isApartmentHintPending &&
+    !showRotateHint &&
+    !isCarouselOpen &&
+    !selectedPinId &&
+    !activePanorama;
 
   return (
     <div
@@ -870,15 +995,15 @@ export function ViewerLayout({ projectId }) {
                 <div className="pointer-events-none absolute inset-y-0 left-[max(0.5rem,env(safe-area-inset-left))] z-30 flex items-center">
                   <TopNavigation
                     viewMode={viewMode}
-                    onSelectMode={setViewMode}
+                    onSelectMode={handleSelectMode}
                     isCarouselOpen={isCarouselOpen}
-                    onToggleCarousel={() => setIsCarouselOpen((prev) => !prev)}
+                    onToggleCarousel={handleToggleCarousel}
                     enableLandscape={enableLandscape}
                     enableBuilding={enableBuilding}
                     enableApartments={enableApartments}
                     isCompactLandscape
                     pinsVisible={pinsVisible}
-                    onTogglePins={() => setPinsVisible((prev) => !prev)}
+                    onTogglePins={handleTogglePins}
                     availableCategories={availablePinCategories}
                     visibleCategories={visibleCategories}
                     onToggleCategory={handleTogglePinCategory}
@@ -898,15 +1023,15 @@ export function ViewerLayout({ projectId }) {
 
                 <TopNavigation
                   viewMode={viewMode}
-                  onSelectMode={setViewMode}
+                  onSelectMode={handleSelectMode}
                   isCarouselOpen={isCarouselOpen}
-                  onToggleCarousel={() => setIsCarouselOpen((prev) => !prev)}
+                  onToggleCarousel={handleToggleCarousel}
                   enableLandscape={enableLandscape}
                   enableBuilding={enableBuilding}
                   enableApartments={enableApartments}
                   isCompactLandscape={false}
                   pinsVisible={pinsVisible}
-                  onTogglePins={() => setPinsVisible((prev) => !prev)}
+                  onTogglePins={handleTogglePins}
                   availableCategories={availablePinCategories}
                   visibleCategories={visibleCategories}
                   onToggleCategory={handleTogglePinCategory}
@@ -954,6 +1079,10 @@ export function ViewerLayout({ projectId }) {
             isFloorPlanExpanded={isFloorPlanExpanded}
             onSetFloorPlanExpanded={setIsFloorPlanExpanded}
             onFeaturesClick={handleFeaturesClick}
+            showApartmentFeatures={showApartmentFeatures}
+            selectedFeatureId={selectedFeatureId}
+            onSelectFeature={setSelectedFeatureId}
+            onOpenPanorama={handleOpenPanorama}
             onSubmitEnquiry={handleSubmitEnquiry}
             onClearApartmentType={handleClearApartmentType}
             onFloorSelect={handleFloorSelect}
@@ -967,7 +1096,7 @@ export function ViewerLayout({ projectId }) {
             pinsVisible={pinsVisible}
             visibleCategories={visibleCategories}
             selectedPinId={selectedPinId}
-            onSelectPin={setSelectedPinId}
+            onSelectPin={handleSelectPin}
             buildings={buildings}
             onNavigateToBuilding={handleNavigatePinToBuilding}
             onOpenApartmentsForBuilding={handleOpenApartmentsFromPin}
@@ -976,6 +1105,7 @@ export function ViewerLayout({ projectId }) {
             landscapeZoomActionsRef={landscapeZoomActionsRef}
             apartmentZoomByType={apartmentZoomByType}
             onApartmentZoomChange={handleApartmentZoomChange}
+            showDragPrompt={isDragPromptActive}
           />
 
           {enableApartments && (
@@ -986,7 +1116,7 @@ export function ViewerLayout({ projectId }) {
               selectedApartmentId={isCsvBuilding ? selectedApartmentType : selectedApartmentId}
               onSelectApartment={handleSelectApartmentType}
               isOpen={isCarouselOpen}
-              onToggle={() => setIsCarouselOpen((prev) => !prev)}
+              onToggle={handleToggleCarousel}
               viewerSize={viewerSize}
             />
           )}
@@ -1022,6 +1152,27 @@ export function ViewerLayout({ projectId }) {
             onZoomOut={handleLandscapeZoomOut}
             onResetZoom={handleLandscapeResetZoom}
           />
+
+          {activePanorama && (
+            <Suspense
+              fallback={
+                <div className="pointer-events-auto fixed inset-0 z-[60] flex items-center justify-center bg-[#090A0C]/90">
+                  <div className="glass-surface flex items-center gap-2.5 rounded-full px-4 py-2 text-xs font-medium text-white shadow-xl sm:text-sm">
+                    <Loader2 className="h-4 w-4 animate-spin text-white" aria-hidden="true" />
+                    <span>Loading {activePanorama.roomName || 'Panorama'}…</span>
+                  </div>
+                </div>
+              }
+            >
+              <LazyPanoramaViewer
+                src={activePanorama.src}
+                assetStem={activePanorama.assetStem}
+                roomName={activePanorama.roomName}
+                initialDirection={activePanorama.initialDirection}
+                onClose={handleClosePanorama}
+              />
+            </Suspense>
+          )}
         </div>
       </div>
     </div>

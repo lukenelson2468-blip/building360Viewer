@@ -10,6 +10,7 @@ import {
   X
 } from 'lucide-react';
 import { getApartmentMedia } from '../lib/imageSequences';
+import { getApartmentFeatureDataset } from '../utils/apartmentFeatureData';
 import { DEFAULT_ZOOM_STATE } from '../utils/scrubberZoom';
 import { ImageSequenceScrubber } from './ImageSequenceScrubber';
 import { ApartmentInterestForm } from './ApartmentInterestForm';
@@ -91,6 +92,10 @@ export function FloorPlanViewer({
   isExpanded = false,
   onSetExpanded,
   onFeaturesClick,
+  showApartmentFeatures = false,
+  selectedFeatureId = null,
+  onSelectFeature,
+  onOpenPanorama,
   onSubmitEnquiry,
   sheetSnap = 'collapsed',
   onChangeSheetSnap,
@@ -123,6 +128,13 @@ export function FloorPlanViewer({
 
   const activeMediaType = selectedApartment?.type ?? selectedApartmentType ?? null;
   const media = useMemo(() => getApartmentMedia(activeMediaType), [activeMediaType]);
+  const featureDataset = useMemo(
+    () => getApartmentFeatureDataset(activeMediaType),
+    [activeMediaType]
+  );
+  const hasFeatureData = Boolean(featureDataset);
+  const canToggleFeatures = hasFeatureData && floorPlanViewMode === '3d';
+  const isFeaturesActive = Boolean(showApartmentFeatures && canToggleFeatures);
 
   // Default to 3D View whenever a 3D sequence is available
   useEffect(() => {
@@ -417,6 +429,11 @@ export function FloorPlanViewer({
             disabled={floorPlanViewMode !== '3d'}
             zoomState={activeApartmentZoom}
             onZoomChange={handleActiveApartmentZoomChange}
+            featureDataset={featureDataset}
+            showFeatures={isFeaturesActive}
+            selectedFeatureId={selectedFeatureId}
+            onSelectFeature={onSelectFeature}
+            onOpenPanorama={onOpenPanorama}
             alt={`${selectedApartment.type} Unit ${selectedApartment.id} 3D floor plan`}
           />
         </div>
@@ -463,25 +480,42 @@ export function FloorPlanViewer({
     </div>
   );
 
-  const renderActionButtons = () => (
-    <div className="flex shrink-0 items-center gap-2">
-      <button
-        type="button"
-        onClick={() => onFeaturesClick?.(selectedApartment)}
-        className="glass-button !min-h-[40px] shrink-0 rounded-xl border border-white/20 px-3.5 text-xs font-medium text-white"
-      >
-        Features
-      </button>
+  const renderActionButtons = () => {
+    const featuresTitle = !hasFeatureData
+      ? 'Features unavailable for this apartment type'
+      : floorPlanViewMode !== '3d'
+        ? 'Switch to 3D View to explore features'
+        : isFeaturesActive
+          ? 'Hide apartment features'
+          : 'Show apartment features';
 
-      <button
-        type="button"
-        onClick={() => onSetInterestFormOpen?.(true)}
-        className="inline-flex min-h-[40px] flex-1 cursor-pointer items-center justify-center rounded-xl bg-white px-3 text-center text-xs font-semibold text-[#292B2E] shadow-md transition hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-white active:scale-[0.98]"
-      >
-        {isSold ? 'Enquire About Similar Apartments' : 'Express Interest'}
-      </button>
-    </div>
-  );
+    return (
+      <div className="flex shrink-0 items-center gap-2">
+        <button
+          type="button"
+          disabled={!canToggleFeatures}
+          aria-pressed={isFeaturesActive}
+          title={featuresTitle}
+          onClick={() => canToggleFeatures && onFeaturesClick?.(selectedApartment)}
+          className={`!min-h-[40px] shrink-0 rounded-xl border px-3.5 text-xs font-medium transition duration-150 focus-visible:outline-2 focus-visible:outline-white ${
+            isFeaturesActive
+              ? 'cursor-pointer border-white bg-white text-[#292B2E] font-semibold shadow-md hover:bg-white/90 active:scale-[0.98]'
+              : 'glass-button border-white/20 text-white'
+          }`}
+        >
+          Features
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onSetInterestFormOpen?.(true)}
+          className="inline-flex min-h-[40px] flex-1 cursor-pointer items-center justify-center rounded-xl bg-white px-3 text-center text-xs font-semibold text-[#292B2E] shadow-md transition hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-white active:scale-[0.98]"
+        >
+          {isSold ? 'Enquire About Similar Apartments' : 'Express Interest'}
+        </button>
+      </div>
+    );
+  };
 
   const renderDualUnitBanner = () =>
     showDualUnitSelector ? (
@@ -783,6 +817,13 @@ export function FloorPlanViewer({
             onFrameIndexChange={handleFrameIndexChange}
             zoomState={activeApartmentZoom}
             onZoomChange={handleActiveApartmentZoomChange}
+            featureDataset={featureDataset}
+            canToggleFeatures={canToggleFeatures}
+            isFeaturesActive={isFeaturesActive}
+            onToggleFeatures={() => canToggleFeatures && onFeaturesClick?.(selectedApartment)}
+            selectedFeatureId={selectedFeatureId}
+            onSelectFeature={onSelectFeature}
+            onOpenPanorama={onOpenPanorama}
             onClose={() => onSetExpanded?.(false)}
           />
         )}
@@ -934,6 +975,14 @@ export function FloorPlanViewer({
           media={media}
           preservedFrameIndex={preservedFrameIndex}
           onFrameIndexChange={handleFrameIndexChange}
+          zoomState={activeApartmentZoom}
+          onZoomChange={handleActiveApartmentZoomChange}
+          featureDataset={featureDataset}
+          canToggleFeatures={canToggleFeatures}
+          isFeaturesActive={isFeaturesActive}
+          onToggleFeatures={() => canToggleFeatures && onFeaturesClick?.(selectedApartment)}
+          selectedFeatureId={selectedFeatureId}
+          onSelectFeature={onSelectFeature}
           onClose={() => onSetExpanded?.(false)}
         />
       )}
@@ -949,34 +998,57 @@ function ExpandedLightbox({
   onFrameIndexChange,
   zoomState,
   onZoomChange,
+  featureDataset,
+  canToggleFeatures,
+  isFeaturesActive,
+  onToggleFeatures,
+  selectedFeatureId,
+  onSelectFeature,
+  onOpenPanorama,
   onClose
 }) {
   return (
     <div
-      data-no-scrub="true"
       role="dialog"
       aria-modal="true"
       aria-label={`Expanded ${selectedApartment.type} Unit ${selectedApartment.id} floor plan`}
       onPointerDown={(e) => e.stopPropagation()}
+      onWheel={(e) => e.stopPropagation()}
       className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm sm:p-6"
     >
       <div className="glass-surface flex h-[86dvh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl bg-[#181A1D]/95 shadow-2xl">
-        <div className="flex shrink-0 items-center justify-between border-b border-white/12 px-5 py-3">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/12 px-5 py-3">
           <div className="flex items-center gap-2 text-sm font-semibold text-white">
             <span>
               {selectedApartment.type} · Floor {selectedApartment.floor} · Unit{' '}
               {selectedApartment.id}
             </span>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close expanded floor plan"
-            title="Close"
-            className="glass-button !h-9 !min-h-[36px] !w-9 !min-w-[36px] rounded-full p-0"
-          >
-            <X className="h-4 w-4 text-white" aria-hidden="true" />
-          </button>
+          <div className="flex items-center gap-2">
+            {canToggleFeatures && (
+              <button
+                type="button"
+                aria-pressed={isFeaturesActive}
+                onClick={onToggleFeatures}
+                className={`h-8 cursor-pointer rounded-full border px-3 text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-white ${
+                  isFeaturesActive
+                    ? 'border-white bg-white font-semibold text-[#292B2E]'
+                    : 'border-white/20 bg-white/10 text-white hover:bg-white/20'
+                }`}
+              >
+                Features
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close expanded floor plan"
+              title="Close"
+              className="glass-button !h-9 !min-h-[36px] !w-9 !min-w-[36px] rounded-full p-0"
+            >
+              <X className="h-4 w-4 text-white" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
         <div className="relative min-h-0 flex-1 bg-black">
@@ -1002,6 +1074,11 @@ function ExpandedLightbox({
               onFrameIndexChange={onFrameIndexChange}
               zoomState={zoomState}
               onZoomChange={onZoomChange}
+              featureDataset={featureDataset}
+              showFeatures={isFeaturesActive}
+              selectedFeatureId={selectedFeatureId}
+              onSelectFeature={onSelectFeature}
+              onOpenPanorama={onOpenPanorama}
               alt={`${selectedApartment.type} Unit ${selectedApartment.id} expanded 3D floor plan`}
             />
           ) : (

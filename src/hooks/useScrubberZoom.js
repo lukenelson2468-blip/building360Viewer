@@ -106,7 +106,9 @@ export function useScrubberZoom({
       const { zoom, containerSize: cSize, imageDimensions: imgDims, disabled: isOff } =
         latestRef.current;
       if (isOff) return;
-      if (e.target instanceof Element && e.target.closest('[data-no-scrub="true"]')) {
+      const noScrubTarget =
+        e.target instanceof Element ? e.target.closest('[data-no-scrub="true"]') : null;
+      if (noScrubTarget && el.contains(noScrubTarget)) {
         return;
       }
 

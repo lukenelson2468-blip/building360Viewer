@@ -6,6 +6,7 @@ import {
   useSequencePreloader
 } from '../lib/imageSequences';
 import { DEFAULT_ZOOM_STATE } from '../utils/scrubberZoom';
+import { ApartmentFeaturePins } from './ApartmentFeaturePins';
 import { ZoomControls } from './ZoomControls';
 
 /**
@@ -23,7 +24,12 @@ export function ImageSequenceScrubber({
   promptLabel = 'Drag to rotate floor plan',
   className = '',
   zoomState,
-  onZoomChange
+  onZoomChange,
+  featureDataset = null,
+  showFeatures = false,
+  selectedFeatureId = null,
+  onSelectFeature,
+  onOpenPanorama
 }) {
   const [angleDeg, setAngleDeg] = useState(() => {
     if (!frames.length) return 0;
@@ -38,21 +44,35 @@ export function ImageSequenceScrubber({
 
   const containerRef = useRef(null);
   const measureRafRef = useRef(null);
-  const dragStateRef = useRef({ active: false, pointerId: null, lastX: 0 });
+  const dragStateRef = useRef({
+    active: false,
+    pointerId: null,
+    startX: 0,
+    startY: 0,
+    lastX: 0,
+    captured: false,
+    startedOnPin: false
+  });
   const imgRef = useRef(null);
   const prevSequenceKeyRef = useRef(sequenceKey);
 
   const isControlledZoom = zoomState !== undefined;
   const resolvedZoom = isControlledZoom ? zoomState : internalZoom;
+  const resolvedScaleRef = useRef(resolvedZoom?.scale ?? 1);
+  resolvedScaleRef.current = resolvedZoom?.scale ?? 1;
+
   const handleZoomChange = useCallback(
     (nextZoom) => {
+      if (Math.abs((nextZoom?.scale ?? 1) - resolvedScaleRef.current) > 1e-4) {
+        onSelectFeature?.(null);
+      }
       if (onZoomChange) {
         onZoomChange(nextZoom);
       } else {
         setInternalZoom(nextZoom);
       }
     },
-    [onZoomChange]
+    [onZoomChange, onSelectFeature]
   );
 
   const frameCount = frames.length;
@@ -176,35 +196,72 @@ export function ImageSequenceScrubber({
 
   useEffect(() => {
     return () => {
-      dragStateRef.current = { active: false, pointerId: null, lastX: 0 };
+      dragStateRef.current = {
+        active: false,
+        pointerId: null,
+        startX: 0,
+        startY: 0,
+        lastX: 0,
+        captured: false,
+        startedOnPin: false
+      };
     };
   }, []);
 
   const handlePointerDown = (e) => {
     if (disabled || frameCount === 0) return;
-    if (e.target.closest('button, a, input, textarea, select, [data-no-scrub="true"]')) return;
+
+    const startedOnPin = Boolean(e.target.closest('[data-feature-pin-trigger="true"]'));
+    const blockedTarget = e.target.closest(
+      'button, a, input, textarea, select, [data-no-scrub="true"]'
+    );
+    if (!startedOnPin && blockedTarget && e.currentTarget.contains(blockedTarget)) {
+      return;
+    }
 
     e.stopPropagation();
 
     const pinchResult = zoomCtrl.handlePinchPointerDown(e);
     if (pinchResult.startedPinch) {
-      dragStateRef.current = { active: false, pointerId: null, lastX: 0 };
+      if (selectedFeatureId) {
+        onSelectFeature?.(null);
+      }
+      dragStateRef.current = {
+        active: false,
+        pointerId: null,
+        startX: 0,
+        startY: 0,
+        lastX: 0,
+        captured: false,
+        startedOnPin: false
+      };
       setIsDragging(false);
     }
     if (pinchResult.consumed) return;
     if (frameCount <= 1) return;
 
+    if (!startedOnPin && selectedFeatureId) {
+      onSelectFeature?.(null);
+    }
+
     dragStateRef.current = {
       active: true,
       pointerId: e.pointerId,
-      lastX: e.clientX
+      startX: e.clientX,
+      startY: e.clientY,
+      lastX: e.clientX,
+      captured: false,
+      startedOnPin
     };
-    setIsDragging(true);
 
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // Ignore synthetic events where pointer capture is unavailable
+    if (!startedOnPin) {
+      setIsDragging(true);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        dragStateRef.current.captured = true;
+      } catch {
+        // Ignore synthetic events where pointer capture is unavailable
+      }
     }
   };
 
@@ -217,10 +274,31 @@ export function ImageSequenceScrubber({
 
     e.stopPropagation();
 
+    if (drag.startedOnPin && !drag.captured) {
+      const dist = Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY);
+      if (dist <= 6) {
+        return;
+      }
+      if (selectedFeatureId) {
+        onSelectFeature?.(null);
+      }
+      setIsDragging(true);
+      drag.lastX = e.clientX;
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        drag.captured = true;
+      } catch {
+        // Ignore synthetic events
+      }
+    }
+
     const deltaX = e.clientX - drag.lastX;
     drag.lastX = e.clientX;
 
     if (Math.abs(deltaX) > 0) {
+      if (selectedFeatureId) {
+        onSelectFeature?.(null);
+      }
       if (!hasInteracted && Math.abs(deltaX) >= 2) {
         setHasInteracted(true);
       }
@@ -237,14 +315,22 @@ export function ImageSequenceScrubber({
 
     e.stopPropagation();
     try {
-      if (e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+      if (drag.captured && e.currentTarget.hasPointerCapture?.(e.pointerId)) {
         e.currentTarget.releasePointerCapture(e.pointerId);
       }
     } catch {
       // Ignore release errors
     }
 
-    dragStateRef.current = { active: false, pointerId: null, lastX: 0 };
+    dragStateRef.current = {
+      active: false,
+      pointerId: null,
+      startX: 0,
+      startY: 0,
+      lastX: 0,
+      captured: false,
+      startedOnPin: false
+    };
     setIsDragging(false);
   };
 
@@ -345,6 +431,25 @@ export function ImageSequenceScrubber({
           <ImageOff className="h-7 w-7" aria-hidden="true" />
           <p className="text-xs font-medium">Unable to load floor plan frame.</p>
         </div>
+      )}
+
+      {/* Frame-synchronized, zoom-compatible apartment feature pins */}
+      {!disabled && !loadError && featureDataset && (
+        <ApartmentFeaturePins
+          dataset={featureDataset}
+          frameIndex={
+            displayedFrame?.sequenceKey === sequenceKey
+              ? displayedFrame.index
+              : activeIndex
+          }
+          visible={showFeatures}
+          selectedFeatureId={selectedFeatureId}
+          onSelectFeature={onSelectFeature}
+          onOpenPanorama={onOpenPanorama}
+          containerSize={containerSize}
+          imageDimensions={imageDims}
+          zoomState={zoomCtrl.zoom}
+        />
       )}
 
       {/* Compact frosted-glass zoom controls */}

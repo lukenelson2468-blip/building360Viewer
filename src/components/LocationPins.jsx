@@ -20,6 +20,7 @@ export function LocationPins({
   pinDataset,
   frameIndex,
   visible = true,
+  dimmed = false,
   visibleCategories,
   disabledPinIds,
   selectedPinId,
@@ -348,8 +349,14 @@ export function LocationPins({
   return (
     <div
       aria-label="Landscape location pins"
+      data-pins-dimmed={dimmed ? 'true' : 'false'}
       className="pointer-events-none absolute inset-0 z-20 overflow-hidden"
     >
+      <div
+        className={`pointer-events-none absolute inset-0 transition-[opacity,filter] duration-[260ms] ease-out motion-reduce:transition-none ${
+          dimmed ? 'pins-dimmed' : 'opacity-100'
+        }`}
+      >
       {layout.items.map((item) => {
         const {
           pin,
@@ -514,6 +521,7 @@ export function LocationPins({
           </div>
         );
       })}
+      </div>
 
       {/* Compact Frosted-Glass Info Popover for Selected Pin */}
       {activePopoverItem && popoverStyle && (

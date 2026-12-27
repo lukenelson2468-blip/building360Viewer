@@ -31,6 +31,10 @@ export function BuildingScrubber({
   isFloorPlanExpanded = false,
   onSetFloorPlanExpanded,
   onFeaturesClick,
+  showApartmentFeatures = false,
+  selectedFeatureId = null,
+  onSelectFeature,
+  onOpenPanorama,
   onSubmitEnquiry,
   onClearApartmentType,
   onFloorSelect,
@@ -52,7 +56,8 @@ export function BuildingScrubber({
   onLandscapeZoomChange,
   landscapeZoomActionsRef,
   apartmentZoomByType,
-  onApartmentZoomChange
+  onApartmentZoomChange,
+  showDragPrompt = false
 }) {
   const {
     images,
@@ -233,6 +238,9 @@ export function BuildingScrubber({
 
     const pinchResult = landscapeZoomCtrl.handlePinchPointerDown(e);
     if (pinchResult.startedPinch) {
+      if (!hasInteracted) {
+        setHasInteracted(true);
+      }
       if (selectedPinId) {
         onSelectPin?.(null);
       }
@@ -250,6 +258,10 @@ export function BuildingScrubber({
     if (pinchResult.consumed) return;
 
     const startedOnPin = Boolean(e.target.closest('[data-pin-trigger="true"]'));
+
+    if (!startedOnPin && showDragPrompt && !hasInteracted) {
+      setHasInteracted(true);
+    }
 
     if (!startedOnPin && selectedPinId) {
       onSelectPin?.(null);
@@ -308,7 +320,7 @@ export function BuildingScrubber({
       if (selectedPinId) {
         onSelectPin?.(null);
       }
-      if (!hasInteracted && Math.abs(deltaX) >= 2) {
+      if (!hasInteracted && Math.abs(deltaX) >= 1) {
         setHasInteracted(true);
       }
       scrubByPixels(-deltaX);
@@ -395,6 +407,10 @@ export function BuildingScrubber({
             isExpanded={isFloorPlanExpanded}
             onSetExpanded={onSetFloorPlanExpanded}
             onFeaturesClick={onFeaturesClick}
+            showApartmentFeatures={showApartmentFeatures}
+            selectedFeatureId={selectedFeatureId}
+            onSelectFeature={onSelectFeature}
+            onOpenPanorama={onOpenPanorama}
             onSubmitEnquiry={onSubmitEnquiry}
             sheetSnap={sheetSnap}
             onChangeSheetSnap={onChangeSheetSnap}
@@ -436,7 +452,7 @@ export function BuildingScrubber({
                   : 'cursor-grab'
             }`}
           >
-            {enable360 && !isCarouselOpen && <DragPrompt />}
+            {enable360 && <DragPrompt visible={showDragPrompt} />}
 
             <div
               data-zoom-stage="landscape"
@@ -465,6 +481,7 @@ export function BuildingScrubber({
               pinDataset={pinDataset}
               frameIndex={displayedFrame.index}
               visible={pinsVisible}
+              dimmed={showDragPrompt}
               visibleCategories={visibleCategories}
               selectedPinId={selectedPinId}
               onSelectPin={onSelectPin}
