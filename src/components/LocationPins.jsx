@@ -398,7 +398,7 @@ export function LocationPins({
               {/* Exact coordinate anchor dot */}
               <span
                 aria-hidden="true"
-                className="pointer-events-none absolute left-0 top-0 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white ring-2 ring-[#292B2E]/85 shadow"
+                className="pointer-events-none absolute left-0 top-0 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--brand-gold)] ring-2 ring-[var(--brand-charcoal)]/90 shadow"
               />
 
               {/* Vertical leader line */}
@@ -409,7 +409,7 @@ export function LocationPins({
                     height: `${leaderHeight}px`,
                     transform: `translate3d(${labelOffsetX * 0.5}px, -${leaderHeight}px, 0)`
                   }}
-                  className="pointer-events-none absolute left-0 top-0 w-[1.5px] -translate-x-1/2 bg-white/75"
+                  className="pointer-events-none absolute left-0 top-0 w-[1.5px] -translate-x-1/2 bg-[var(--brand-gold)]/75"
                 />
               )}
 
@@ -426,7 +426,7 @@ export function LocationPins({
                     ? `translate3d(calc(-50% + ${labelOffsetX}px), calc(${labelOffsetY}px - 50%), 0)`
                     : 'translate3d(-50%, -50%, 0)'
                 }}
-                className={`pointer-events-auto absolute left-0 top-0 flex items-center gap-1.5 rounded-[14px] border border-white/25 text-white shadow-[0_6px_20px_rgba(0,0,0,0.28)] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-white ${glassClass} ${
+                className={`pointer-events-auto absolute left-0 top-0 flex items-center gap-1.5 rounded-[14px] border shadow-[0_6px_22px_rgba(0,0,0,0.34)] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-[var(--brand-gold)] ${glassClass} ${
                   showLabel
                     ? isCompactViewport
                       ? 'px-2.5 py-1 text-[11px]'
@@ -434,20 +434,20 @@ export function LocationPins({
                     : 'h-8 w-8 justify-center rounded-full p-0'
                 } ${
                   isSelected
-                    ? 'bg-[rgba(41,43,46,0.92)] border-white/70'
+                    ? 'border-[var(--brand-gold)] bg-[rgba(21,22,20,0.92)] text-[var(--brand-gold)]'
                     : layout.useBlur
-                      ? 'bg-[rgba(41,43,46,0.65)] hover:bg-[rgba(41,43,46,0.85)]'
-                      : 'bg-[rgba(41,43,46,0.84)] hover:bg-[rgba(41,43,46,0.94)]'
+                      ? 'border-[var(--glass-border)] bg-[var(--glass-background)] text-[var(--brand-ivory)] hover:border-[var(--brand-gold-border-strong)] hover:bg-[var(--glass-background-elevated)]'
+                      : 'border-[var(--glass-border)] bg-[var(--glass-background-elevated)] text-[var(--brand-ivory)] hover:border-[var(--brand-gold-border-strong)] hover:bg-[var(--glass-background-solid)]'
                 }`}
               >
-                <IconComponent className="h-3.5 w-3.5 shrink-0 text-white" aria-hidden="true" />
+                <IconComponent className="h-3.5 w-3.5 shrink-0 text-current" aria-hidden="true" />
                 {showLabel && (
                   <span className="max-w-[140px] truncate font-medium whitespace-nowrap">
                     {pin.label}
                   </span>
                 )}
                 {showLabel && matchedBuilding && (
-                  <span className="rounded-full bg-white/15 px-1.5 py-0.5 text-[10px] font-semibold text-white/95">
+                  <span className="rounded-full border border-[var(--glass-border)] bg-[var(--glass-active)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--brand-ivory)]">
                     {availableCount} avail.
                   </span>
                 )}
@@ -475,18 +475,18 @@ export function LocationPins({
               aria-pressed={isSelected}
               aria-label={`${pin.label} (${categoryInfo.label})`}
               title={pin.label}
-              className={`pointer-events-auto relative flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border text-white shadow-[0_6px_18px_rgba(0,0,0,0.28)] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-white ${glassClass} ${
+              className={`pointer-events-auto relative flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border shadow-[0_6px_18px_rgba(0,0,0,0.34)] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-[var(--brand-gold)] ${glassClass} ${
                 isCompactViewport ? 'h-8 w-8' : 'h-9 w-9'
               } ${
                 isSelected
-                  ? 'border-white/80 bg-[rgba(41,43,46,0.92)] ring-2 ring-white/40'
+                  ? 'border-[var(--brand-gold)] bg-[rgba(21,22,20,0.92)] text-[var(--brand-gold)] ring-2 ring-[rgba(200,164,109,0.35)]'
                   : layout.useBlur
-                    ? 'border-white/25 bg-[rgba(41,43,46,0.65)] hover:bg-[rgba(41,43,46,0.86)]'
-                    : 'border-white/25 bg-[rgba(41,43,46,0.84)] hover:bg-[rgba(41,43,46,0.95)]'
+                    ? 'border-[var(--glass-border)] bg-[var(--glass-background)] text-[var(--brand-ivory)] hover:border-[var(--brand-gold-border-strong)] hover:bg-[var(--glass-background-elevated)]'
+                    : 'border-[var(--glass-border)] bg-[var(--glass-background-elevated)] text-[var(--brand-ivory)] hover:border-[var(--brand-gold-border-strong)] hover:bg-[var(--glass-background-solid)]'
               }`}
             >
               <IconComponent
-                className={isCompactViewport ? 'h-4 w-4 text-white' : 'h-4 w-4 text-white'}
+                className="h-4 w-4 text-current"
                 aria-hidden="true"
               />
             </button>
@@ -499,7 +499,7 @@ export function LocationPins({
                 onClick={(e) => handlePinClick(e, pin.id)}
                 tabIndex={-1}
                 aria-hidden="true"
-                className={`pointer-events-auto absolute top-0 -translate-y-1/2 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-medium text-white shadow-[0_4px_14px_rgba(0,0,0,0.25)] transition-colors duration-150 ${glassClass} ${
+                className={`pointer-events-auto absolute top-0 -translate-y-1/2 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-medium shadow-[0_4px_14px_rgba(0,0,0,0.3)] transition-colors duration-150 ${glassClass} ${
                   labelSide === 'left'
                     ? isCompactViewport
                       ? 'right-5'
@@ -509,10 +509,10 @@ export function LocationPins({
                       : 'left-6'
                 } ${
                   isSelected
-                    ? 'border-white/75 bg-[rgba(41,43,46,0.92)]'
+                    ? 'border-[var(--brand-gold)] bg-[rgba(21,22,20,0.92)] text-[var(--brand-gold)]'
                     : layout.useBlur
-                      ? 'border-white/25 bg-[rgba(41,43,46,0.65)] hover:bg-[rgba(41,43,46,0.86)]'
-                      : 'border-white/25 bg-[rgba(41,43,46,0.84)] hover:bg-[rgba(41,43,46,0.95)]'
+                      ? 'border-[var(--glass-border)] bg-[var(--glass-background)] text-[var(--brand-ivory)] hover:border-[var(--brand-gold-border-strong)] hover:bg-[var(--glass-background-elevated)]'
+                      : 'border-[var(--glass-border)] bg-[var(--glass-background-elevated)] text-[var(--brand-ivory)] hover:border-[var(--brand-gold-border-strong)] hover:bg-[var(--glass-background-solid)]'
                 }`}
               >
                 {pin.label}
@@ -533,7 +533,7 @@ export function LocationPins({
           aria-label={`${activePopoverItem.pin.label} details`}
           aria-hidden={!popoverVisible}
           style={popoverStyle}
-          className={`glass-surface absolute z-40 flex flex-col overflow-hidden rounded-[18px] p-3.5 text-left text-white shadow-[0_14px_34px_rgba(0,0,0,0.42)] transition-[opacity,transform] duration-180 ease-out ${
+          className={`glass-surface absolute z-40 flex flex-col overflow-hidden rounded-[18px] p-3.5 text-left text-[var(--brand-ivory)] shadow-[0_14px_38px_rgba(0,0,0,0.48)] transition-[opacity,transform] duration-180 ease-out ${
             popoverVisible
               ? 'pointer-events-auto opacity-100'
               : 'pointer-events-none opacity-0'
@@ -541,18 +541,18 @@ export function LocationPins({
         >
           <div className="flex shrink-0 items-start justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/15">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--glass-border)] bg-[var(--glass-active)] text-[var(--brand-gold)]">
                 {(() => {
                   const PopIcon = selectedCategoryInfo?.icon || MapPin;
-                  return <PopIcon className="h-4 w-4 text-white" aria-hidden="true" />;
+                  return <PopIcon className="h-4 w-4 text-current" aria-hidden="true" />;
                 })()}
               </span>
               <div className="min-w-0">
-                <h4 className="truncate text-xs font-semibold text-white sm:text-sm">
+                <h4 className="truncate text-xs font-semibold tracking-[0.02em] text-[var(--brand-ivory)] sm:text-sm">
                   {activePopoverItem.pin.label}
                 </h4>
                 {showCategorySubtitle && (
-                  <p className="text-[11px] text-white/75">
+                  <p className="text-[11px] text-[var(--brand-muted)]">
                     {selectedCategoryInfo?.label}
                     {activePopoverItem.pin.distance
                       ? ` · ${activePopoverItem.pin.distance}`
@@ -567,7 +567,7 @@ export function LocationPins({
               onClick={() => onSelectPin(null)}
               aria-label="Close location details"
               title="Close"
-              className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/12 text-white transition hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-white"
+              className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--glass-border)] bg-[var(--glass-active)] text-[var(--brand-ivory)] transition hover:bg-[rgba(200,164,109,0.24)] focus-visible:outline-2 focus-visible:outline-[var(--brand-gold)]"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -576,12 +576,12 @@ export function LocationPins({
           <div className="min-h-0 flex-1 overflow-y-auto pr-0.5">
             {activePopoverItem.pin.bulletPoints &&
               activePopoverItem.pin.bulletPoints.length > 0 && (
-                <ul className="mt-2.5 space-y-1.5 text-left text-[11px] leading-snug text-white/90 sm:text-xs">
+                <ul className="mt-2.5 space-y-1.5 text-left text-[11px] leading-snug text-[var(--brand-ivory)]/90 sm:text-xs">
                   {activePopoverItem.pin.bulletPoints.map((point, index) => (
                     <li key={index} className="flex items-start gap-2">
                       <span
                         aria-hidden="true"
-                        className="mt-[6px] h-1 w-1 shrink-0 rounded-full bg-white/80"
+                        className="mt-[6px] h-1 w-1 shrink-0 rounded-full bg-[var(--brand-gold)]"
                       />
                       <span className="min-w-0 break-words">{point}</span>
                     </li>
@@ -590,7 +590,7 @@ export function LocationPins({
               )}
 
             {activePopoverItem.pin.description && (
-              <p className="mt-2 text-left text-[11px] leading-relaxed text-white/85">
+              <p className="mt-2 text-left text-[11px] leading-relaxed text-[var(--brand-ivory)]/85">
                 {activePopoverItem.pin.description}
               </p>
             )}
@@ -598,20 +598,20 @@ export function LocationPins({
             {activePopoverItem.pin.distance &&
               !activePopoverItem.pin.description &&
               !(activePopoverItem.pin.bulletPoints?.length > 0) && (
-                <p className="mt-2 flex items-center gap-1 text-[11px] text-white/85">
-                  <Navigation className="h-3 w-3" aria-hidden="true" />
+                <p className="mt-2 flex items-center gap-1 text-[11px] text-[var(--brand-muted)]">
+                  <Navigation className="h-3 w-3 text-[var(--brand-gold)]" aria-hidden="true" />
                   <span>{activePopoverItem.pin.distance} away</span>
                 </p>
               )}
           </div>
 
           {selectedMatchedBuilding && (
-            <div className="mt-2.5 flex shrink-0 items-center gap-1.5 border-t border-white/15 pt-2.5">
+            <div className="mt-2.5 flex shrink-0 items-center gap-1.5 border-t border-[var(--glass-border)] pt-2.5">
               {onNavigateToBuilding && (
                 <button
                   type="button"
                   onClick={() => onNavigateToBuilding(selectedMatchedBuilding.id)}
-                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-[12px] bg-white/20 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-white/30"
+                  className="btn-brand-primary inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[12px] px-2.5 py-1.5 text-[11px] font-semibold"
                 >
                   <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>View Building</span>
@@ -621,7 +621,7 @@ export function LocationPins({
                 <button
                   type="button"
                   onClick={() => onOpenApartmentsForBuilding(selectedMatchedBuilding.id)}
-                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-[12px] bg-white/12 px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-white/25"
+                  className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[12px] border border-[var(--glass-border)] bg-[var(--glass-active)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--brand-ivory)] transition hover:border-[var(--brand-gold-border-strong)] hover:bg-[rgba(200,164,109,0.24)]"
                 >
                   <LayoutGrid className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Apartments</span>

@@ -36,7 +36,7 @@ export function BuildingSelector({
               isSelected ? 'glass-button--active' : ''
             }`}
           >
-            <Building2 className="h-4 w-4 shrink-0 text-white" aria-hidden="true" />
+            <Building2 className="h-4 w-4 shrink-0 text-current" aria-hidden="true" />
             <span>{building.name}</span>
           </button>
         );

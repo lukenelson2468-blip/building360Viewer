@@ -423,15 +423,19 @@ export function BuildingScrubber({
 
       {!isBuildingMode &&
         (images.length === 0 ? (
-          <main className="relative flex h-full w-full flex-1 items-center justify-center bg-[#EBEBE8] p-6">
-            <div className="max-w-md rounded-2xl border border-black/10 bg-white/95 p-8 text-center shadow-lg">
-              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-neutral-100 text-[#292B2E]">
+          <main className="relative flex h-full w-full flex-1 items-center justify-center bg-[var(--brand-charcoal)] p-6">
+            <div className="glass-surface max-w-md rounded-2xl p-8 text-center shadow-lg">
+              <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full border border-[var(--glass-border)] bg-[var(--glass-active)] text-[var(--brand-gold)]">
                 <ImageOff className="h-6 w-6" />
               </div>
-              <h2 className="text-lg font-semibold text-[#292B2E]">No building photos found</h2>
-              <p className="mt-2 text-sm leading-relaxed text-neutral-500">
+              <h2 className="brand-heading text-lg font-semibold text-[var(--brand-ivory)]">
+                No building photos found
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-[var(--brand-muted)]">
                 Add your building images into{' '}
-                <code className="rounded bg-neutral-100 px-1.5 py-0.5 text-[#292B2E]">src/images/</code>{' '}
+                <code className="rounded border border-[var(--glass-border)] bg-[var(--glass-active)] px-1.5 py-0.5 text-[var(--brand-ivory)]">
+                  src/images/
+                </code>{' '}
                 to begin exploring.
               </p>
             </div>
@@ -444,7 +448,7 @@ export function BuildingScrubber({
             onPointerUp={endDrag}
             onPointerCancel={endDrag}
             aria-label="Interactive building angle scrubber"
-            className={`relative flex h-full w-full flex-1 touch-none select-none items-center justify-center overflow-hidden bg-[#ECECE9] ${
+            className={`relative flex h-full w-full flex-1 touch-none select-none items-center justify-center overflow-hidden bg-[var(--brand-charcoal)] ${
               !enable360
                 ? 'cursor-default'
                 : isDragging

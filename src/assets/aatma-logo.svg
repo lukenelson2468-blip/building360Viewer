@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="Aatma Developers monogram">
+  <!-- Left ascending ivory facet -->
+  <path
+    d="M8 54L30.5 24.5L29.4 35.8L15.5 54H8Z"
+    fill="#F5F1E7"
+  />
+  <!-- Middle descending champagne-gold facet -->
+  <path
+    d="M30.5 24.5L43.8 54H37.2L29.4 35.8L30.5 24.5Z"
+    fill="#C8A46D"
+  />
+  <!-- Right architectural champagne-gold spire -->
+  <path
+    d="M54 10V54H49.5L44.5 42.5V21.5L39.4 26.8L37.6 25.2L54 10Z"
+    fill="#C8A46D"
+  />
+</svg>

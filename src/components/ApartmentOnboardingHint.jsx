@@ -136,7 +136,7 @@ export function ApartmentOnboardingHint({
               top: '-9999px'
             }
       }
-      className={`glass-surface pointer-events-none absolute z-40 whitespace-nowrap rounded-xl border border-white/25 bg-[rgba(41,43,46,0.78)] px-3 py-2 text-xs font-medium text-white shadow-[0_12px_30px_rgba(0,0,0,0.38)] transition-[opacity,transform] duration-250 ease-out sm:text-[13px] ${
+      className={`glass-surface pointer-events-none absolute z-40 whitespace-nowrap rounded-xl border border-[var(--glass-border)] bg-[var(--glass-background-elevated)] px-3 py-2 text-xs font-medium text-[var(--brand-ivory)] shadow-[0_12px_32px_rgba(0,0,0,0.42)] transition-[opacity,transform] duration-250 ease-out sm:text-[13px] ${
         shown && isPositioned
           ? 'translate-y-0 opacity-100'
           : isRightPlacement
@@ -161,10 +161,10 @@ export function ApartmentOnboardingHint({
                   transform: 'translateX(-50%) rotate(45deg)'
                 }
           }
-          className={`absolute h-2.5 w-2.5 bg-[rgba(41,43,46,0.86)] ${
+          className={`absolute h-2.5 w-2.5 bg-[var(--glass-background-elevated)] ${
             isRightPlacement
-              ? 'border-b border-l border-white/25'
-              : 'border-l border-t border-white/25'
+              ? 'border-b border-l border-[var(--glass-border)]'
+              : 'border-l border-t border-[var(--glass-border)]'
           }`}
         />
       )}

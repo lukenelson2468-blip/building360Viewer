@@ -326,7 +326,7 @@ export function FloorPlanViewer({
 
   const renderSpecsList = (compactMode = false) => (
     <dl
-      className={`grid gap-1.5 rounded-2xl border border-white/10 bg-black/25 px-3 py-2 text-center ${
+      className={`grid gap-1.5 rounded-2xl border border-[var(--glass-border)] bg-[rgba(21,22,20,0.52)] px-3 py-2 text-center ${
         compactMode
           ? 'grid-cols-2'
           : selectedApartment.powderRooms > 0
@@ -335,23 +335,27 @@ export function FloorPlanViewer({
       }`}
     >
       <div>
-        <dt className="text-[10px] text-white/55">Area</dt>
-        <dd className="text-xs font-semibold text-white">
+        <dt className="text-[10px] text-[var(--brand-muted)]">Area</dt>
+        <dd className="text-xs font-semibold text-[var(--brand-ivory)]">
           {selectedApartment.area.toLocaleString()} sq ft
         </dd>
       </div>
       <div>
-        <dt className="text-[10px] text-white/55">Bedrooms</dt>
-        <dd className="text-xs font-semibold text-white">{selectedApartment.bedrooms}</dd>
+        <dt className="text-[10px] text-[var(--brand-muted)]">Bedrooms</dt>
+        <dd className="text-xs font-semibold text-[var(--brand-ivory)]">
+          {selectedApartment.bedrooms}
+        </dd>
       </div>
       <div>
-        <dt className="text-[10px] text-white/55">Bathrooms</dt>
-        <dd className="text-xs font-semibold text-white">{selectedApartment.bathrooms}</dd>
+        <dt className="text-[10px] text-[var(--brand-muted)]">Bathrooms</dt>
+        <dd className="text-xs font-semibold text-[var(--brand-ivory)]">
+          {selectedApartment.bathrooms}
+        </dd>
       </div>
       {selectedApartment.powderRooms > 0 && (
         <div>
-          <dt className="text-[10px] text-white/55">Powder Room</dt>
-          <dd className="text-xs font-semibold text-white">
+          <dt className="text-[10px] text-[var(--brand-muted)]">Powder Room</dt>
+          <dd className="text-xs font-semibold text-[var(--brand-ivory)]">
             {selectedApartment.powderRooms}
           </dd>
         </div>
@@ -364,17 +368,17 @@ export function FloorPlanViewer({
       <div
         role="tablist"
         aria-label="Floor plan view mode"
-        className="inline-flex rounded-full border border-white/15 bg-black/30 p-0.5"
+        className="inline-flex rounded-full border border-[var(--glass-border)] bg-[rgba(21,22,20,0.65)] p-0.5"
       >
         <button
           type="button"
           role="tab"
           aria-selected={floorPlanViewMode === '3d'}
           onClick={() => onChangeFloorPlanViewMode?.('3d')}
-          className={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+          className={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-semibold transition focus-visible:outline-2 focus-visible:outline-[var(--brand-gold)] ${
             floorPlanViewMode === '3d'
-              ? 'bg-white text-[#292B2E] shadow-xs'
-              : 'text-white/75 hover:text-white'
+              ? 'bg-[var(--glass-active)] text-[var(--brand-gold)] ring-1 ring-[var(--brand-gold-border-strong)] shadow-xs'
+              : 'text-[var(--brand-muted)] hover:text-[var(--brand-ivory)]'
           }`}
         >
           3D View
@@ -384,10 +388,10 @@ export function FloorPlanViewer({
           role="tab"
           aria-selected={floorPlanViewMode === '2d'}
           onClick={() => onChangeFloorPlanViewMode?.('2d')}
-          className={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+          className={`cursor-pointer rounded-full px-3 py-1 text-[11px] font-semibold transition focus-visible:outline-2 focus-visible:outline-[var(--brand-gold)] ${
             floorPlanViewMode === '2d'
-              ? 'bg-white text-[#292B2E] shadow-xs'
-              : 'text-white/75 hover:text-white'
+              ? 'bg-[var(--glass-active)] text-[var(--brand-gold)] ring-1 ring-[var(--brand-gold-border-strong)] shadow-xs'
+              : 'text-[var(--brand-muted)] hover:text-[var(--brand-ivory)]'
           }`}
         >
           2D Plan
@@ -400,16 +404,16 @@ export function FloorPlanViewer({
           onClick={() => onSetExpanded?.(true)}
           aria-label="Expand floor plan view"
           title="Expand"
-          className="glass-button !h-7 !min-h-[28px] !w-7 !min-w-[28px] rounded-full border border-white/15 p-0"
+          className="glass-button !h-7 !min-h-[28px] !w-7 !min-w-[28px] rounded-full border border-[var(--glass-border)] p-0"
         >
-          <Maximize2 className="h-3.5 w-3.5 text-white" aria-hidden="true" />
+          <Maximize2 className="h-3.5 w-3.5 text-current" aria-hidden="true" />
         </button>
       )}
     </div>
   );
 
   const renderMediaStage = () => (
-    <div className="relative h-full w-full min-h-[140px] flex-1 overflow-hidden rounded-2xl border border-white/12 bg-[#16181B]">
+    <div className="relative h-full w-full min-h-[140px] flex-1 overflow-hidden rounded-2xl border border-[var(--glass-border)] bg-[var(--brand-charcoal)]">
       {/* Keep 3D scrubber mounted across 3D <-> 2D toggles so frame state & cache stay instant */}
       {media.has3DSequence && (
         <div
@@ -441,18 +445,20 @@ export function FloorPlanViewer({
 
       {floorPlanViewMode === '3d' && !media.has3DSequence && (
         <div className="flex h-full flex-col items-center justify-center p-4 text-center">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/8 text-white/80">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--glass-border)] bg-[var(--glass-active)] text-[var(--brand-gold)]">
             <Layers className="h-5 w-5" aria-hidden="true" />
           </div>
-          <p className="mt-2.5 text-xs font-semibold text-white">3D preview coming soon</p>
-          <p className="mt-1 max-w-[220px] text-[11px] text-white/65">
+          <p className="mt-2.5 text-xs font-semibold text-[var(--brand-ivory)]">
+            3D preview coming soon
+          </p>
+          <p className="mt-1 max-w-[220px] text-[11px] text-[var(--brand-muted)]">
             Interactive 3D views for {selectedApartment.type} residences will be available shortly.
           </p>
           {media.floorPlanUrl && (
             <button
               type="button"
               onClick={() => onChangeFloorPlanViewMode?.('2d')}
-              className="mt-3 cursor-pointer rounded-full border border-white/20 bg-white/12 px-3 py-1 text-[11px] font-medium text-white transition hover:bg-white/20"
+              className="mt-3 cursor-pointer rounded-full border border-[var(--glass-border)] bg-[var(--glass-active)] px-3 py-1 text-[11px] font-medium text-[var(--brand-ivory)] transition hover:border-[var(--brand-gold-border-strong)] hover:bg-[rgba(200,164,109,0.24)]"
             >
               View 2D Plan
             </button>
@@ -461,7 +467,7 @@ export function FloorPlanViewer({
       )}
 
       {floorPlanViewMode === '2d' && (
-        <div className="flex h-full w-full items-center justify-center bg-white p-2.5 transition-opacity duration-200 sm:p-3">
+        <div className="flex h-full w-full items-center justify-center bg-[#F8F8F5] p-2.5 transition-opacity duration-200 sm:p-3">
           {media.floorPlanUrl ? (
             <img
               src={media.floorPlanUrl}
@@ -470,7 +476,7 @@ export function FloorPlanViewer({
               className="max-h-full max-w-full select-none object-contain"
             />
           ) : (
-            <div className="flex flex-col items-center justify-center gap-1.5 text-neutral-400">
+            <div className="flex flex-col items-center justify-center gap-1.5 text-[#6E695F]">
               <ImageOff className="h-6 w-6" aria-hidden="true" />
               <span className="text-xs font-medium">2D floor plan unavailable</span>
             </div>
@@ -497,10 +503,10 @@ export function FloorPlanViewer({
           aria-pressed={isFeaturesActive}
           title={featuresTitle}
           onClick={() => canToggleFeatures && onFeaturesClick?.(selectedApartment)}
-          className={`!min-h-[40px] shrink-0 rounded-xl border px-3.5 text-xs font-medium transition duration-150 focus-visible:outline-2 focus-visible:outline-white ${
+          className={`!min-h-[40px] shrink-0 rounded-xl border px-3.5 text-xs font-medium transition duration-150 focus-visible:outline-2 focus-visible:outline-[var(--brand-gold)] ${
             isFeaturesActive
-              ? 'cursor-pointer border-white bg-white text-[#292B2E] font-semibold shadow-md hover:bg-white/90 active:scale-[0.98]'
-              : 'glass-button border-white/20 text-white'
+              ? 'cursor-pointer border-[var(--brand-gold)] bg-[var(--glass-active)] font-semibold text-[var(--brand-gold)] shadow-sm hover:bg-[rgba(200,164,109,0.22)] active:scale-[0.98]'
+              : 'glass-button border-[var(--glass-border)] text-[var(--brand-ivory)]'
           }`}
         >
           Features
@@ -509,7 +515,7 @@ export function FloorPlanViewer({
         <button
           type="button"
           onClick={() => onSetInterestFormOpen?.(true)}
-          className="inline-flex min-h-[40px] flex-1 cursor-pointer items-center justify-center rounded-xl bg-white px-3 text-center text-xs font-semibold text-[#292B2E] shadow-md transition hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-white active:scale-[0.98]"
+          className="btn-brand-primary inline-flex min-h-[40px] flex-1 cursor-pointer items-center justify-center rounded-xl px-3 text-center text-xs font-semibold tracking-[0.02em]"
         >
           {isSold ? 'Enquire About Similar Apartments' : 'Express Interest'}
         </button>
@@ -519,8 +525,8 @@ export function FloorPlanViewer({
 
   const renderDualUnitBanner = () =>
     showDualUnitSelector ? (
-      <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-white/10 bg-black/20 px-3.5 py-1.5 sm:px-4">
-        <span className="shrink-0 text-[10px] font-medium text-white/60">
+      <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto border-b border-[var(--glass-border)] bg-[rgba(21,22,20,0.45)] px-3.5 py-1.5 sm:px-4">
+        <span className="shrink-0 text-[10px] font-medium text-[var(--brand-muted)]">
           Floor {selectedFloor}:
         </span>
         {floorApartments.map((apt) => {
@@ -532,10 +538,10 @@ export function FloorPlanViewer({
               type="button"
               onClick={() => onSelectApartmentId?.(apt.id)}
               aria-pressed={isUnitActive}
-              className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium transition ${
+              className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition focus-visible:outline-2 focus-visible:outline-[var(--brand-gold)] ${
                 isUnitActive
-                  ? 'bg-white text-[#292B2E]'
-                  : 'bg-white/10 text-white/80 hover:bg-white/20'
+                  ? 'border-[var(--brand-gold)] bg-[var(--glass-active)] text-[var(--brand-ivory)]'
+                  : 'border-transparent bg-[rgba(245,241,231,0.06)] text-[var(--brand-muted)] hover:border-[var(--glass-border)] hover:text-[var(--brand-ivory)]'
               }`}
             >
               <span
@@ -559,16 +565,16 @@ export function FloorPlanViewer({
             key={apt.id}
             type="button"
             onClick={() => onSelectApartmentId?.(apt.id)}
-            className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-white/15 bg-white/[0.06] p-3.5 text-left transition duration-150 hover:border-white/35 hover:bg-white/[0.12] focus-visible:outline-2 focus-visible:outline-white"
+            className="group flex w-full cursor-pointer items-center justify-between gap-3 rounded-2xl border border-[var(--glass-border)] bg-[rgba(245,241,231,0.03)] p-3.5 text-left transition duration-150 hover:border-[var(--brand-gold-border-strong)] hover:bg-[var(--glass-active)] focus-visible:outline-2 focus-visible:outline-[var(--brand-gold)]"
           >
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-sm font-semibold text-white">{apt.type}</span>
-                <span className="rounded-md bg-white/10 px-1.5 py-0.5 text-[10px] font-medium text-white/85">
+                <span className="text-sm font-semibold text-[var(--brand-ivory)]">{apt.type}</span>
+                <span className="rounded-md border border-[var(--glass-border)] bg-[var(--glass-active)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--brand-ivory)]">
                   Unit {apt.id}
                 </span>
               </div>
-              <p className="mt-1 text-[11px] text-white/75">
+              <p className="mt-1 text-[11px] text-[var(--brand-muted)]">
                 {apt.area.toLocaleString()} sq ft · {apt.bedrooms}{' '}
                 {apt.bedrooms === 1 ? 'Bed' : 'Beds'} · {apt.bathrooms}{' '}
                 {apt.bathrooms === 1 ? 'Bath' : 'Baths'}
@@ -577,7 +583,7 @@ export function FloorPlanViewer({
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-black/25 px-2.5 py-1 text-[11px] font-medium text-white">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--glass-border)] bg-[rgba(21,22,20,0.65)] px-2.5 py-1 text-[11px] font-medium text-[var(--brand-ivory)]">
                 <span
                   aria-hidden="true"
                   style={{ backgroundColor: unitStatus.color }}
@@ -586,7 +592,7 @@ export function FloorPlanViewer({
                 {unitStatus.label}
               </span>
               <ChevronRight
-                className="h-4 w-4 text-white/60 transition-transform group-hover:translate-x-0.5 group-hover:text-white"
+                className="h-4 w-4 text-[var(--brand-muted)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--brand-gold)]"
                 aria-hidden="true"
               />
             </div>
@@ -612,7 +618,7 @@ export function FloorPlanViewer({
           data-sheet-snap={sheetSnap}
           style={{ height: `${targetSheetHeightPx}px` }}
           onPointerDown={(e) => e.stopPropagation()}
-          className={`glass-surface pointer-events-auto absolute inset-x-0 bottom-0 flex w-full flex-col overflow-hidden rounded-t-[24px] border-b-0 bg-[#1E2024]/88 text-white shadow-[0_-16px_44px_rgba(0,0,0,0.48)] ${
+          className={`glass-surface pointer-events-auto absolute inset-x-0 bottom-0 flex w-full flex-col overflow-hidden rounded-t-[24px] border-b-0 bg-[rgba(21,22,20,0.88)] text-[var(--brand-ivory)] shadow-[0_-16px_44px_rgba(0,0,0,0.52)] ${
             isFull ? 'z-40' : 'z-25'
           } ${
             isDraggingSheet
@@ -627,7 +633,7 @@ export function FloorPlanViewer({
             onPointerMove={handleDragMove}
             onPointerUp={finishDrag}
             onPointerCancel={finishDrag}
-            className="shrink-0 touch-none select-none border-b border-white/10 px-3.5 pb-2 pt-2"
+            className="shrink-0 touch-none select-none border-b border-[var(--glass-border)] px-3.5 pb-2 pt-2"
           >
             <div className="mb-1.5 flex justify-center">
               <button
@@ -636,23 +642,23 @@ export function FloorPlanViewer({
                 aria-valuetext={sheetSnap}
                 onKeyDown={handleSheetHandleKeyDown}
                 onClick={stepExpandSnap}
-                className="flex h-4 w-16 cursor-grab items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-white active:cursor-grabbing"
+                className="flex h-4 w-16 cursor-grab items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-[var(--brand-gold)] active:cursor-grabbing"
               >
-                <span className="h-1 w-10 rounded-full bg-white/35" />
+                <span className="h-1 w-10 rounded-full bg-[rgba(200,164,109,0.45)]" />
               </button>
             </div>
 
             <div className="flex items-center justify-between gap-2">
               {selectedApartment ? (
                 <div className="flex min-w-0 items-center gap-1.5">
-                  <span className="truncate text-sm font-semibold text-white">
+                  <span className="truncate text-sm font-semibold tracking-[0.02em] text-[var(--brand-ivory)]">
                     {selectedApartment.type} · Floor {selectedApartment.floor}
                   </span>
-                  <span className="shrink-0 rounded-md bg-white/12 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                  <span className="shrink-0 rounded-md border border-[var(--glass-border)] bg-[var(--glass-active)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--brand-ivory)]">
                     {selectedApartment.id}
                   </span>
                   {statusMeta && (
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/15 bg-black/30 px-2 py-0.5 text-[10px] font-medium text-white">
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--glass-border)] bg-[rgba(21,22,20,0.65)] px-2 py-0.5 text-[10px] font-medium text-[var(--brand-ivory)]">
                       <span
                         aria-hidden="true"
                         style={{ backgroundColor: statusMeta.color }}
@@ -664,17 +670,17 @@ export function FloorPlanViewer({
                 </div>
               ) : selectedFloor !== null ? (
                 <div className="flex min-w-0 items-center gap-2">
-                  <span className="truncate text-sm font-semibold text-white">
+                  <span className="truncate text-sm font-semibold text-[var(--brand-ivory)]">
                     Floor {selectedFloor}
                   </span>
-                  <span className="truncate text-xs text-white/65">
+                  <span className="truncate text-xs text-[var(--brand-muted)]">
                     Choose residence type
                   </span>
                 </div>
               ) : (
                 <div className="flex min-w-0 items-center gap-2">
-                  <Layers className="h-4 w-4 shrink-0 text-white/80" aria-hidden="true" />
-                  <span className="truncate text-xs font-medium text-white/90 sm:text-sm">
+                  <Layers className="h-4 w-4 shrink-0 text-[var(--brand-gold)]" aria-hidden="true" />
+                  <span className="truncate text-xs font-medium text-[var(--brand-ivory)]/90 sm:text-sm">
                     Select a floor to explore its 3D floor plan
                   </span>
                 </div>
@@ -690,9 +696,9 @@ export function FloorPlanViewer({
                   className="glass-button !h-8 !min-h-[32px] !w-8 !min-w-[32px] rounded-full p-0"
                 >
                   {isFull ? (
-                    <ChevronDown className="h-4 w-4 text-white" aria-hidden="true" />
+                    <ChevronDown className="h-4 w-4 text-current" aria-hidden="true" />
                   ) : (
-                    <ChevronUp className="h-4 w-4 text-white" aria-hidden="true" />
+                    <ChevronUp className="h-4 w-4 text-current" aria-hidden="true" />
                   )}
                 </button>
 
@@ -705,7 +711,7 @@ export function FloorPlanViewer({
                     title="Close"
                     className="glass-button !h-8 !min-h-[32px] !w-8 !min-w-[32px] rounded-full p-0"
                   >
-                    <X className="h-4 w-4 text-white" aria-hidden="true" />
+                    <X className="h-4 w-4 text-current" aria-hidden="true" />
                   </button>
                 )}
               </div>
@@ -717,18 +723,18 @@ export function FloorPlanViewer({
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden pb-[max(0.5rem,env(safe-area-inset-bottom))]">
               {selectedFloor === null && (
                 <div className="flex flex-1 flex-col items-center justify-center p-4 text-center">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-white">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-active)] text-[var(--brand-gold)]">
                     <Layers className="h-5 w-5" aria-hidden="true" />
                   </div>
-                  <h2 className="mt-2.5 text-sm font-semibold text-white">
+                  <h2 className="brand-heading mt-2.5 text-sm font-semibold text-[var(--brand-ivory)]">
                     Explore your apartment
                   </h2>
-                  <p className="mt-1 max-w-[260px] text-xs text-white/75">
+                  <p className="mt-1 max-w-[260px] text-xs text-[var(--brand-muted)]">
                     Select a floor on the building to explore its interactive 3D floor plan.
                   </p>
                   <div
                     aria-label="Floor availability key"
-                    className="mt-3 flex flex-wrap items-center justify-center gap-3 rounded-full border border-white/12 bg-black/25 px-3.5 py-1.5 text-[11px] font-medium text-white/90"
+                    className="mt-3 flex flex-wrap items-center justify-center gap-3 rounded-full border border-[var(--glass-border)] bg-[rgba(21,22,20,0.52)] px-3.5 py-1.5 text-[11px] font-medium text-[var(--brand-ivory)]/90"
                   >
                     {(['available', 'reserved', 'sold']).map((key) => (
                       <span key={key} className="inline-flex items-center gap-1.5">
@@ -761,7 +767,7 @@ export function FloorPlanViewer({
                       {isFull ? (
                         renderSpecsList(false)
                       ) : (
-                        <p className="rounded-xl border border-white/10 bg-black/25 px-3 py-1.5 text-center text-[11px] font-medium text-white/90">
+                        <p className="rounded-xl border border-[var(--glass-border)] bg-[rgba(21,22,20,0.52)] px-3 py-1.5 text-center text-[11px] font-medium text-[var(--brand-ivory)]/90">
                           {selectedApartment.area.toLocaleString()} sq ft · {selectedApartment.bedrooms} Bed ·{' '}
                           {selectedApartment.bathrooms} Bath
                           {selectedApartment.powderRooms > 0
@@ -841,30 +847,30 @@ export function FloorPlanViewer({
         onPointerDown={(e) => e.stopPropagation()}
         className="pointer-events-none relative z-20 flex h-full w-[385px] shrink-0 flex-col pb-[74px] pl-0 pr-11 pt-[74px] xl:w-[440px]"
       >
-        <div className="glass-surface pointer-events-auto relative flex h-full flex-col overflow-hidden rounded-3xl bg-[#222428]/82 text-white shadow-[0_18px_48px_rgba(0,0,0,0.42)] transition-all duration-200">
+        <div className="glass-surface pointer-events-auto relative flex h-full flex-col overflow-hidden rounded-3xl bg-[rgba(21,22,20,0.84)] text-[var(--brand-ivory)] shadow-[0_18px_48px_rgba(0,0,0,0.48)] transition-all duration-200">
           {selectedFloor === null && (
             <div className="flex h-full flex-col items-center justify-center p-6 text-center">
-              <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-white">
+              <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-active)] text-[var(--brand-gold)]">
                 <Layers className="h-5 w-5" aria-hidden="true" />
               </div>
 
-              <h2 className="mt-3 text-base font-semibold tracking-tight text-white">
+              <h2 className="brand-heading mt-3 text-base font-semibold text-[var(--brand-ivory)]">
                 Explore your apartment
               </h2>
-              <p className="mt-1.5 max-w-[260px] text-xs leading-relaxed text-white/75">
+              <p className="mt-1.5 max-w-[260px] text-xs leading-relaxed text-[var(--brand-muted)]">
                 Select a floor on the building to explore its interactive 3D floor plan.
               </p>
 
               {selectedApartmentType && (
-                <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-medium text-white/90">
-                  <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-[var(--glass-border)] bg-[var(--glass-active)] px-3 py-1 text-[11px] font-medium text-[var(--brand-ivory)]">
+                  <Building2 className="h-3.5 w-3.5 text-[var(--brand-gold)]" aria-hidden="true" />
                   <span>Showing {selectedApartmentType} floors</span>
                 </div>
               )}
 
               <div
                 aria-label="Floor availability key"
-                className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 rounded-full border border-white/12 bg-black/25 px-3.5 py-1.5 text-[11px] font-medium text-white/90"
+                className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 rounded-full border border-[var(--glass-border)] bg-[rgba(21,22,20,0.52)] px-3.5 py-1.5 text-[11px] font-medium text-[var(--brand-ivory)]/90"
               >
                 {(['available', 'reserved', 'sold']).map((key) => (
                   <span key={key} className="inline-flex items-center gap-1.5">
@@ -882,12 +888,14 @@ export function FloorPlanViewer({
 
           {selectedFloor !== null && !selectedApartment && floorApartments.length > 0 && (
             <div className="flex h-full flex-col overflow-hidden p-5">
-              <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/12 pb-3">
+              <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--glass-border)] pb-3">
                 <div>
-                  <h2 className="text-base font-semibold text-white">
+                  <h2 className="brand-heading text-base font-semibold text-[var(--brand-ivory)]">
                     Floor {selectedFloor}
                   </h2>
-                  <p className="text-[11px] text-white/70">Choose an apartment to inspect</p>
+                  <p className="text-[11px] text-[var(--brand-muted)]">
+                    Choose an apartment to inspect
+                  </p>
                 </div>
                 <button
                   type="button"
@@ -896,7 +904,7 @@ export function FloorPlanViewer({
                   title="Close"
                   className="glass-button !h-9 !min-h-[36px] !w-9 !min-w-[36px] rounded-full p-0"
                 >
-                  <X className="h-4 w-4 text-white" aria-hidden="true" />
+                  <X className="h-4 w-4 text-current" aria-hidden="true" />
                 </button>
               </div>
               {renderMultiChoiceCards()}
@@ -905,17 +913,17 @@ export function FloorPlanViewer({
 
           {selectedApartment && (
             <div className="flex h-full min-h-0 flex-col">
-              <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/12 px-4 py-3">
+              <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--glass-border)] px-4 py-3">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <h2 className="text-base font-semibold tracking-tight text-white">
+                    <h2 className="text-base font-semibold tracking-[0.03em] text-[var(--brand-ivory)]">
                       {selectedApartment.type}
                     </h2>
-                    <span className="text-xs text-white/60">·</span>
-                    <span className="text-xs font-medium text-white/90">
+                    <span className="text-xs text-[var(--brand-muted)]">·</span>
+                    <span className="text-xs font-medium text-[var(--brand-ivory)]/90">
                       Floor {selectedApartment.floor}
                     </span>
-                    <span className="rounded-md bg-white/12 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                    <span className="rounded-md border border-[var(--glass-border)] bg-[var(--glass-active)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--brand-ivory)]">
                       {selectedApartment.id}
                     </span>
                   </div>
@@ -923,7 +931,7 @@ export function FloorPlanViewer({
 
                 <div className="flex shrink-0 items-center gap-1.5">
                   {statusMeta && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-black/30 px-2.5 py-1 text-[11px] font-medium text-white">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--glass-border)] bg-[rgba(21,22,20,0.65)] px-2.5 py-1 text-[11px] font-medium text-[var(--brand-ivory)]">
                       <span
                         aria-hidden="true"
                         style={{ backgroundColor: statusMeta.color }}
@@ -939,7 +947,7 @@ export function FloorPlanViewer({
                     title="Close"
                     className="glass-button !h-8 !min-h-[32px] !w-8 !min-w-[32px] rounded-full p-0"
                   >
-                    <X className="h-4 w-4 text-white" aria-hidden="true" />
+                    <X className="h-4 w-4 text-current" aria-hidden="true" />
                   </button>
                 </div>
               </div>
@@ -1014,11 +1022,11 @@ function ExpandedLightbox({
       aria-label={`Expanded ${selectedApartment.type} Unit ${selectedApartment.id} floor plan`}
       onPointerDown={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
-      className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm sm:p-6"
+      className="pointer-events-auto fixed inset-0 z-50 flex items-center justify-center bg-[rgba(12,13,11,0.82)] p-4 backdrop-blur-sm sm:p-6"
     >
-      <div className="glass-surface flex h-[86dvh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl bg-[#181A1D]/95 shadow-2xl">
-        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/12 px-5 py-3">
-          <div className="flex items-center gap-2 text-sm font-semibold text-white">
+      <div className="glass-surface flex h-[86dvh] w-full max-w-5xl flex-col overflow-hidden rounded-3xl bg-[rgba(21,22,20,0.94)] shadow-2xl">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-[var(--glass-border)] px-5 py-3">
+          <div className="flex items-center gap-2 text-sm font-semibold tracking-[0.02em] text-[var(--brand-ivory)]">
             <span>
               {selectedApartment.type} · Floor {selectedApartment.floor} · Unit{' '}
               {selectedApartment.id}
@@ -1030,10 +1038,10 @@ function ExpandedLightbox({
                 type="button"
                 aria-pressed={isFeaturesActive}
                 onClick={onToggleFeatures}
-                className={`h-8 cursor-pointer rounded-full border px-3 text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-white ${
+                className={`h-8 cursor-pointer rounded-full border px-3 text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-[var(--brand-gold)] ${
                   isFeaturesActive
-                    ? 'border-white bg-white font-semibold text-[#292B2E]'
-                    : 'border-white/20 bg-white/10 text-white hover:bg-white/20'
+                    ? 'border-[var(--brand-gold)] bg-[var(--glass-active)] font-semibold text-[var(--brand-gold)]'
+                    : 'border-[var(--glass-border)] bg-[rgba(245,241,231,0.05)] text-[var(--brand-ivory)] hover:border-[var(--brand-gold-border-strong)] hover:bg-[var(--glass-hover)]'
                 }`}
               >
                 Features
@@ -1046,14 +1054,14 @@ function ExpandedLightbox({
               title="Close"
               className="glass-button !h-9 !min-h-[36px] !w-9 !min-w-[36px] rounded-full p-0"
             >
-              <X className="h-4 w-4 text-white" aria-hidden="true" />
+              <X className="h-4 w-4 text-current" aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        <div className="relative min-h-0 flex-1 bg-black">
+        <div className="relative min-h-0 flex-1 bg-[var(--brand-charcoal)]">
           {floorPlanViewMode === '2d' ? (
-            <div className="flex h-full w-full items-center justify-center bg-white p-6">
+            <div className="flex h-full w-full items-center justify-center bg-[#F8F8F5] p-6">
               {media.floorPlanUrl ? (
                 <img
                   src={media.floorPlanUrl}
@@ -1062,7 +1070,7 @@ function ExpandedLightbox({
                   className="max-h-full max-w-full object-contain"
                 />
               ) : (
-                <span className="text-sm text-neutral-500">2D floor plan unavailable</span>
+                <span className="text-sm text-[#6E695F]">2D floor plan unavailable</span>
               )}
             </div>
           ) : media.has3DSequence ? (
@@ -1082,7 +1090,7 @@ function ExpandedLightbox({
               alt={`${selectedApartment.type} Unit ${selectedApartment.id} expanded 3D floor plan`}
             />
           ) : (
-            <div className="flex h-full items-center justify-center text-sm text-white/70">
+            <div className="flex h-full items-center justify-center text-sm text-[var(--brand-muted)]">
               3D preview coming soon
             </div>
           )}

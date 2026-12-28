@@ -19,10 +19,16 @@ export function DragPrompt({ visible = true }) {
   useEffect(() => {
     if (shouldShow) {
       setIsMounted(true);
-      const rafId = requestAnimationFrame(() => {
-        setIsActive(true);
+      let raf2 = null;
+      const raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => {
+          setIsActive(true);
+        });
       });
-      return () => cancelAnimationFrame(rafId);
+      return () => {
+        cancelAnimationFrame(raf1);
+        if (raf2 !== null) cancelAnimationFrame(raf2);
+      };
     }
 
     setIsActive(false);
@@ -56,12 +62,12 @@ export function DragPrompt({ visible = true }) {
         className="pointer-events-none absolute inset-0 z-[25] flex items-center justify-center px-4 py-14"
       >
         <div
-          className={`drag-prompt-card flex items-center gap-2.5 px-4 py-2.5 text-xs font-medium tracking-[0.01em] text-white transition-[opacity,transform] duration-[260ms] ease-out motion-reduce:transition-none sm:gap-3 sm:px-5 sm:py-3 sm:text-[14px] ${
+          className={`drag-prompt-card flex items-center gap-2.5 px-4 py-2.5 text-xs font-medium tracking-[0.02em] text-[var(--brand-ivory)] transition-[opacity,transform] duration-[260ms] ease-out motion-reduce:transition-none sm:gap-3 sm:px-5 sm:py-3 sm:text-[14px] ${
             isActive ? 'scale-100 opacity-100' : 'scale-95 opacity-0'
           }`}
         >
           <MoveHorizontal
-            className="drag-arrow-glide h-4 w-4 shrink-0 text-white/95 sm:h-[18px] sm:w-[18px]"
+            className="drag-arrow-glide h-4 w-4 shrink-0 text-[var(--brand-gold)] sm:h-[18px] sm:w-[18px]"
             aria-hidden="true"
           />
           <span className="whitespace-nowrap">Drag to view in 3D</span>

@@ -1,5 +1,26 @@
 @import "tailwindcss";
 
+:root {
+  color-scheme: dark;
+
+  /* Core Aatma Developers Brand Theme */
+  --brand-gold: #C8A46D;
+  --brand-ivory: #F5F1E7;
+  --brand-charcoal: #151614;
+  --brand-muted: #A39C8F;
+  --glass-background: rgba(21, 22, 20, 0.72);
+  --glass-border: rgba(200, 164, 109, 0.25);
+  --glass-active: rgba(200, 164, 109, 0.15);
+
+  /* Supporting derived surface & interaction tokens */
+  --brand-gold-hover: #D4B37E;
+  --brand-gold-border-strong: rgba(200, 164, 109, 0.56);
+  --glass-background-solid: rgba(21, 22, 20, 0.92);
+  --glass-background-elevated: rgba(21, 22, 20, 0.86);
+  --glass-hover: rgba(200, 164, 109, 0.10);
+  --glass-divider: rgba(200, 164, 109, 0.22);
+}
+
 @layer base {
   *,
   *::before,
@@ -16,103 +37,208 @@
     margin: 0;
     overscroll-behavior: none;
     font-family: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    background-color: #f3f3f1;
-    color: #292b2e;
+    background-color: var(--brand-charcoal);
+    color: var(--brand-ivory);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(200, 164, 109, 0.35) rgba(21, 22, 20, 0.45);
+  }
+
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: rgba(21, 22, 20, 0.4);
+    border-radius: 999px;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: rgba(200, 164, 109, 0.32);
+    border-radius: 999px;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background: rgba(200, 164, 109, 0.52);
   }
 }
 
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
+@layer components {
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
 
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
 
-/* Reusable Frosted-Glass Toolbar & Control Theme */
-.glass-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 5px;
-  border-radius: 18px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background-color: rgba(41, 43, 46, 0.86);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
-  color: #ffffff;
-}
+  .brand-heading {
+    letter-spacing: 0.06em;
+  }
 
-@supports ((backdrop-filter: blur(12px)) or (-webkit-backdrop-filter: blur(12px))) {
+  /* Reusable Aatma Dark Frosted-Glass Toolbar & Surface Theme */
   .glass-toolbar {
-    background-color: rgba(41, 43, 46, 0.6);
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px;
+    border-radius: 18px;
+    border: 1px solid var(--glass-border);
+    background-color: var(--glass-background-solid);
+    box-shadow:
+      0 10px 30px rgba(0, 0, 0, 0.36),
+      inset 0 1px 0 rgba(245, 241, 231, 0.05);
+    color: var(--brand-ivory);
   }
-}
 
-.glass-surface {
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background-color: rgba(41, 43, 46, 0.86);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
-  color: #ffffff;
-}
+  @supports ((backdrop-filter: blur(12px)) or (-webkit-backdrop-filter: blur(12px))) {
+    .glass-toolbar {
+      background-color: var(--glass-background);
+      -webkit-backdrop-filter: blur(14px);
+      backdrop-filter: blur(14px);
+    }
+  }
 
-@supports ((backdrop-filter: blur(12px)) or (-webkit-backdrop-filter: blur(12px))) {
   .glass-surface {
-    background-color: rgba(41, 43, 46, 0.6);
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
+    border: 1px solid var(--glass-border);
+    background-color: var(--glass-background-solid);
+    box-shadow:
+      0 10px 30px rgba(0, 0, 0, 0.36),
+      inset 0 1px 0 rgba(245, 241, 231, 0.05);
+    color: var(--brand-ivory);
   }
-}
 
-.glass-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
-  border-radius: 13px;
-  border: 1px solid transparent;
-  background-color: transparent;
-  color: #ffffff;
-  cursor: pointer;
-  transition:
-    background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
-    transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
-}
+  @supports ((backdrop-filter: blur(12px)) or (-webkit-backdrop-filter: blur(12px))) {
+    .glass-surface {
+      background-color: var(--glass-background);
+      -webkit-backdrop-filter: blur(14px);
+      backdrop-filter: blur(14px);
+    }
+  }
 
-.glass-button:hover:not(:disabled) {
-  background-color: rgba(255, 255, 255, 0.14);
-}
+  .glass-divider {
+    width: 1px;
+    height: 20px;
+    flex-shrink: 0;
+    background-color: var(--glass-divider);
+  }
 
-.glass-button:active:not(:disabled) {
-  background-color: rgba(255, 255, 255, 0.22);
-  transform: scale(0.96);
-}
+  .glass-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: 13px;
+    border: 1px solid transparent;
+    background-color: transparent;
+    color: var(--brand-ivory);
+    cursor: pointer;
+    transition:
+      background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
 
-.glass-button--active {
-  background-color: rgba(255, 255, 255, 0.24);
-  border-color: rgba(255, 255, 255, 0.24);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18);
-}
+  .glass-button:hover:not(:disabled) {
+    background-color: var(--glass-hover);
+    border-color: rgba(200, 164, 109, 0.16);
+  }
 
-.glass-button--active:hover:not(:disabled) {
-  background-color: rgba(255, 255, 255, 0.3);
-}
+  .glass-button:active:not(:disabled) {
+    background-color: var(--glass-active);
+    transform: scale(0.96);
+  }
 
-.glass-button:disabled {
-  opacity: 0.38;
-  cursor: not-allowed;
-  pointer-events: none;
-}
+  .glass-button--active {
+    background-color: var(--glass-active);
+    border-color: var(--brand-gold-border-strong);
+    color: var(--brand-gold);
+    box-shadow: inset 0 1px 0 rgba(200, 164, 109, 0.14);
+  }
 
-.glass-button:focus-visible,
-.glass-surface:focus-visible {
-  outline: 2px solid rgba(255, 255, 255, 0.92);
-  outline-offset: 2px;
+  .glass-button--active:hover:not(:disabled) {
+    background-color: rgba(200, 164, 109, 0.22);
+    border-color: rgba(200, 164, 109, 0.72);
+  }
+
+  .glass-button:disabled {
+    opacity: 0.38;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+
+  .glass-button:focus-visible,
+  .glass-surface:focus-visible {
+    outline: 2px solid var(--brand-gold);
+    outline-offset: 2px;
+  }
+
+  /* Primary champagne-gold CTA with dark charcoal text */
+  .btn-brand-primary {
+    background-color: var(--brand-gold);
+    color: var(--brand-charcoal);
+    border: 1px solid rgba(200, 164, 109, 0.9);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+    transition:
+      background-color 180ms cubic-bezier(0.22, 1, 0.36, 1),
+      transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .btn-brand-primary:hover:not(:disabled) {
+    background-color: var(--brand-gold-hover);
+  }
+
+  .btn-brand-primary:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  .btn-brand-primary:focus-visible {
+    outline: 2px solid var(--brand-ivory);
+    outline-offset: 2px;
+  }
+
+  .btn-brand-primary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  /* Landscape "Drag to view in 3D" Frosted Popup & Subtle Spotlight */
+  .drag-prompt-card {
+    border-radius: 20px;
+    border: 1px solid var(--glass-border);
+    background-color: var(--glass-background-solid);
+    box-shadow:
+      0 16px 42px rgba(0, 0, 0, 0.45),
+      inset 0 1px 0 rgba(245, 241, 231, 0.06);
+    color: var(--brand-ivory);
+  }
+
+  @supports ((backdrop-filter: blur(16px)) or (-webkit-backdrop-filter: blur(16px))) {
+    .drag-prompt-card {
+      background-color: var(--glass-background);
+      -webkit-backdrop-filter: blur(16px);
+      backdrop-filter: blur(16px);
+    }
+  }
+
+  .drag-prompt-spotlight {
+    background: radial-gradient(
+      ellipse at center,
+      rgba(0, 0, 0, 0) 15%,
+      rgba(12, 13, 11, 0.22) 50%,
+      rgba(12, 13, 11, 0.48) 100%
+    );
+  }
 }
 
 @keyframes loading-indeterminate {
@@ -131,34 +257,6 @@
   width: 35%;
   will-change: transform;
   animation: loading-indeterminate 1.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-}
-
-/* Landscape "Drag to view in 3D" Frosted Popup & Subtle Spotlight */
-.drag-prompt-card {
-  border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background-color: rgba(15, 15, 15, 0.9);
-  box-shadow:
-    0 16px 42px rgba(0, 0, 0, 0.42),
-    inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  color: #ffffff;
-}
-
-@supports ((backdrop-filter: blur(16px)) or (-webkit-backdrop-filter: blur(16px))) {
-  .drag-prompt-card {
-    background-color: rgba(15, 15, 15, 0.75);
-    -webkit-backdrop-filter: blur(16px);
-    backdrop-filter: blur(16px);
-  }
-}
-
-.drag-prompt-spotlight {
-  background: radial-gradient(
-    ellipse at center,
-    rgba(0, 0, 0, 0) 15%,
-    rgba(0, 0, 0, 0.2) 50%,
-    rgba(0, 0, 0, 0.45) 100%
-  );
 }
 
 @keyframes drag-arrow-glide {

@@ -43,7 +43,7 @@ export function BottomControls({
         <div
           role="dialog"
           aria-label="Fullscreen onboarding prompt"
-          className="glass-surface pointer-events-auto flex items-center gap-2.5 rounded-full py-1.5 pl-4 pr-2 text-xs font-medium text-white shadow-[0_10px_32px_rgba(0,0,0,0.35)] sm:text-[13px]"
+          className="glass-surface pointer-events-auto flex items-center gap-2.5 rounded-full py-1.5 pl-4 pr-2 text-xs font-medium text-[var(--brand-ivory)] shadow-[0_12px_36px_rgba(0,0,0,0.42)] sm:text-[13px]"
         >
           <span>Enter fullscreen for the best experience</span>
           <button
@@ -51,7 +51,7 @@ export function BottomControls({
             onClick={onDismissOnboarding}
             aria-label="Skip fullscreen prompt"
             title="Skip"
-            className="inline-flex min-h-[32px] items-center gap-1 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold text-white transition duration-150 hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-white"
+            className="inline-flex min-h-[32px] items-center gap-1 rounded-full border border-[var(--glass-border)] bg-[var(--glass-active)] px-3 py-1 text-[11px] font-semibold text-[var(--brand-ivory)] transition duration-150 hover:border-[var(--brand-gold-border-strong)] hover:bg-[rgba(200,164,109,0.24)] focus-visible:outline-2 focus-visible:outline-[var(--brand-gold)]"
           >
             <span>Skip</span>
             <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -63,16 +63,16 @@ export function BottomControls({
         <div
           role="status"
           aria-live="polite"
-          className="glass-surface pointer-events-auto flex items-center gap-2 rounded-full py-1.5 pl-3.5 pr-2 text-xs font-medium text-white"
+          className="glass-surface pointer-events-auto flex items-center gap-2 rounded-full py-1.5 pl-3.5 pr-2 text-xs font-medium text-[var(--brand-ivory)]"
         >
-          <RotateCw className="h-4 w-4 shrink-0 text-white" aria-hidden="true" />
+          <RotateCw className="h-4 w-4 shrink-0 text-[var(--brand-gold)]" aria-hidden="true" />
           <span>Rotate your device to landscape</span>
           <button
             type="button"
             onClick={onDismissRotateHint}
             aria-label="Dismiss rotation hint"
             title="Dismiss"
-            className="flex h-6 w-6 items-center justify-center rounded-full bg-white/15 text-white transition duration-150 hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-white"
+            className="flex h-6 w-6 items-center justify-center rounded-full border border-[var(--glass-border)] bg-[var(--glass-active)] text-[var(--brand-ivory)] transition duration-150 hover:bg-[rgba(200,164,109,0.24)] focus-visible:outline-2 focus-visible:outline-[var(--brand-gold)]"
           >
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
@@ -95,28 +95,31 @@ export function BottomControls({
               showOnboarding ? 'opacity-30 blur-[1px]' : ''
             }`}
           >
-            <Compass className="h-5 w-5 text-white" aria-hidden="true" />
+            <Compass className="h-5 w-5 text-current" aria-hidden="true" />
           </button>
 
           {enableFullscreen && (
-            <button
-              type="button"
-              onClick={onToggleFullscreen}
-              title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
-              aria-label={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
-              aria-pressed={isFullscreen}
-              className={`glass-button h-[44px] w-[44px] p-0 ${
-                showOnboarding
-                  ? 'glass-button--active ring-2 ring-white/90 shadow-[0_0_24px_rgba(255,255,255,0.65)]'
-                  : ''
-              }`}
-            >
-              {isFullscreen ? (
-                <Minimize2 className="h-5 w-5 text-white" aria-hidden="true" />
-              ) : (
-                <Maximize2 className="h-5 w-5 text-white" aria-hidden="true" />
-              )}
-            </button>
+            <>
+              <span aria-hidden="true" className="glass-divider" />
+              <button
+                type="button"
+                onClick={onToggleFullscreen}
+                title={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+                aria-label={isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}
+                aria-pressed={isFullscreen}
+                className={`glass-button h-[44px] w-[44px] p-0 ${
+                  showOnboarding
+                    ? 'glass-button--active ring-2 ring-[var(--brand-gold)] shadow-[0_0_24px_rgba(200,164,109,0.45)]'
+                    : ''
+                }`}
+              >
+                {isFullscreen ? (
+                  <Minimize2 className="h-5 w-5 text-current" aria-hidden="true" />
+                ) : (
+                  <Maximize2 className="h-5 w-5 text-current" aria-hidden="true" />
+                )}
+              </button>
+            </>
           )}
         </div>
 

@@ -350,7 +350,7 @@ export function ImageSequenceScrubber({
       onPointerMove={handlePointerMove}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
-      className={`relative flex h-full w-full touch-none select-none items-center justify-center overflow-hidden bg-[#1A1B1E] ${
+      className={`relative flex h-full w-full touch-none select-none items-center justify-center overflow-hidden bg-[var(--brand-charcoal)] ${
         disabled || frameCount <= 1
           ? 'cursor-default'
           : isDragging
@@ -427,7 +427,7 @@ export function ImageSequenceScrubber({
           )}
         </div>
       ) : (
-        <div className="flex flex-col items-center justify-center gap-2 p-6 text-center text-white/60">
+        <div className="flex flex-col items-center justify-center gap-2 p-6 text-center text-[var(--brand-muted)]">
           <ImageOff className="h-7 w-7" aria-hidden="true" />
           <p className="text-xs font-medium">Unable to load floor plan frame.</p>
         </div>
@@ -468,8 +468,8 @@ export function ImageSequenceScrubber({
       {/* Drag-to-rotate instruction */}
       {!disabled && frameCount > 1 && !hasInteracted && preloadStats.isAnchorReady && (
         <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center px-3">
-          <div className="glass-surface flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[11px] font-medium text-white shadow-lg sm:text-xs">
-            <MoveHorizontal className="h-3.5 w-3.5 animate-pulse text-white" aria-hidden="true" />
+          <div className="glass-surface flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[11px] font-medium text-[var(--brand-ivory)] shadow-lg sm:text-xs">
+            <MoveHorizontal className="h-3.5 w-3.5 animate-pulse text-[var(--brand-gold)]" aria-hidden="true" />
             <span>{promptLabel}</span>
           </div>
         </div>
@@ -477,9 +477,9 @@ export function ImageSequenceScrubber({
 
       {/* Subtle progressive loading indicator */}
       {frameCount > 0 && !preloadStats.isAnchorReady && (
-        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/35 backdrop-blur-[2px]">
-          <div className="glass-surface flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium text-white">
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-amber-400" aria-hidden="true" />
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-[rgba(21,22,20,0.55)] backdrop-blur-[2px]">
+          <div className="glass-surface flex items-center gap-2 rounded-full px-3.5 py-1.5 text-xs font-medium text-[var(--brand-ivory)]">
+            <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--brand-gold)]" aria-hidden="true" />
             <span>Loading 3D view…</span>
           </div>
         </div>
@@ -490,9 +490,9 @@ export function ImageSequenceScrubber({
         preloadStats.loadedCount + preloadStats.failedCount < preloadStats.totalCount && (
           <div
             aria-live="polite"
-            className="glass-surface pointer-events-none absolute left-3 top-3 z-10 flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-medium text-white/85"
+            className="glass-surface pointer-events-none absolute left-3 top-3 z-10 flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-medium text-[var(--brand-ivory)]/90"
           >
-            <Loader2 className="h-3 w-3 animate-spin text-amber-400" aria-hidden="true" />
+            <Loader2 className="h-3 w-3 animate-spin text-[var(--brand-gold)]" aria-hidden="true" />
             <span>
               {Math.round(
                 ((preloadStats.loadedCount + preloadStats.failedCount) /

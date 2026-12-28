@@ -44,6 +44,7 @@ export function ViewerLayout({ projectId }) {
   const landscapeZoomActionsRef = useRef(null);
   const apartmentsButtonRef = useRef(null);
   const apartmentHintTimerRef = useRef(null);
+  const apartmentHintSettleTimerRef = useRef(null);
 
   const [viewMode, setViewMode] = useState('landscape');
   const [landscapeZoom, setLandscapeZoom] = useState(DEFAULT_ZOOM_STATE);
@@ -66,6 +67,7 @@ export function ViewerLayout({ projectId }) {
   const [isFullscreenOnboardingResolved, setIsFullscreenOnboardingResolved] = useState(false);
   const [showApartmentHint, setShowApartmentHint] = useState(false);
   const [isApartmentHintPending, setIsApartmentHintPending] = useState(false);
+  const [isApartmentHintSettling, setIsApartmentHintSettling] = useState(false);
   const [showRotateHint, setShowRotateHint] = useState(false);
   const [buildingResetTrigger, setBuildingResetTrigger] = useState(0);
   const [buildingAzimuth, setBuildingAzimuth] = useState(0);
@@ -88,6 +90,8 @@ export function ViewerLayout({ projectId }) {
 
   const showOnboardingRef = useRef(showOnboarding);
   showOnboardingRef.current = showOnboarding;
+  const showApartmentHintRef = useRef(showApartmentHint);
+  showApartmentHintRef.current = showApartmentHint;
   const isCarouselOpenRef = useRef(isCarouselOpen);
   isCarouselOpenRef.current = isCarouselOpen;
   const enableApartmentsRef = useRef(enableApartments);
@@ -648,7 +652,18 @@ export function ViewerLayout({ projectId }) {
       apartmentHintTimerRef.current = null;
     }
     setIsApartmentHintPending(false);
+    const wasVisible = showApartmentHintRef.current;
     setShowApartmentHint(false);
+    if (wasVisible) {
+      if (apartmentHintSettleTimerRef.current !== null) {
+        window.clearTimeout(apartmentHintSettleTimerRef.current);
+      }
+      setIsApartmentHintSettling(true);
+      apartmentHintSettleTimerRef.current = window.setTimeout(() => {
+        apartmentHintSettleTimerRef.current = null;
+        setIsApartmentHintSettling(false);
+      }, 280);
+    }
     try {
       sessionStorage.setItem(APARTMENT_HINT_DISMISSED_KEY, '1');
     } catch {
@@ -695,6 +710,10 @@ export function ViewerLayout({ projectId }) {
       if (apartmentHintTimerRef.current !== null) {
         window.clearTimeout(apartmentHintTimerRef.current);
         apartmentHintTimerRef.current = null;
+      }
+      if (apartmentHintSettleTimerRef.current !== null) {
+        window.clearTimeout(apartmentHintSettleTimerRef.current);
+        apartmentHintSettleTimerRef.current = null;
       }
     };
   }, []);
@@ -890,9 +909,9 @@ export function ViewerLayout({ projectId }) {
 
   if (projectLoading) {
     return (
-      <div className="flex h-dvh w-dvw items-center justify-center bg-[#F3F3F1] text-[#292B2E]">
-        <div className="flex items-center gap-2.5 rounded-full border border-black/10 bg-white px-4 py-2 text-sm shadow-sm">
-          <Loader2 className="h-4 w-4 animate-spin text-amber-500" />
+      <div className="flex h-dvh w-dvw items-center justify-center bg-[var(--brand-charcoal)] text-[var(--brand-ivory)]">
+        <div className="glass-surface flex items-center gap-2.5 rounded-full px-4 py-2 text-sm shadow-lg">
+          <Loader2 className="h-4 w-4 animate-spin text-[var(--brand-gold)]" />
           <span>Loading project…</span>
         </div>
       </div>
@@ -901,10 +920,12 @@ export function ViewerLayout({ projectId }) {
 
   if (projectError || !project) {
     return (
-      <div className="flex h-dvh w-dvw items-center justify-center bg-[#F3F3F1] p-6 text-[#292B2E]">
-        <div className="max-w-md rounded-2xl border border-black/10 bg-white p-6 text-center shadow-lg">
-          <h1 className="text-base font-semibold">Project unavailable</h1>
-          <p className="mt-2 text-sm text-neutral-500">
+      <div className="flex h-dvh w-dvw items-center justify-center bg-[var(--brand-charcoal)] p-6 text-[var(--brand-ivory)]">
+        <div className="glass-surface max-w-md rounded-2xl p-6 text-center shadow-lg">
+          <h1 className="brand-heading text-base font-semibold text-[var(--brand-ivory)]">
+            Project unavailable
+          </h1>
+          <p className="mt-2 text-sm text-[var(--brand-muted)]">
             {projectError || 'The requested project could not be loaded.'}
           </p>
         </div>
@@ -913,9 +934,9 @@ export function ViewerLayout({ projectId }) {
   }
 
   const brandingStyle = {
-    '--brand-primary': project.branding.primaryColor || '#292B2E',
-    '--brand-secondary': project.branding.secondaryColor || '#FAFAF8',
-    '--brand-accent': project.branding.accentColor || '#F59E0B'
+    '--brand-primary': project.branding.primaryColor || '#151614',
+    '--brand-secondary': project.branding.secondaryColor || '#F5F1E7',
+    '--brand-accent': project.branding.accentColor || '#C8A46D'
   };
 
   const activeCompassAngle = viewMode === 'building' ? buildingAzimuth : normalizedAngle;
@@ -937,6 +958,7 @@ export function ViewerLayout({ projectId }) {
     !showOnboarding &&
     !showApartmentHint &&
     !isApartmentHintPending &&
+    !isApartmentHintSettling &&
     !showRotateHint &&
     !isCarouselOpen &&
     !selectedPinId &&
@@ -950,15 +972,15 @@ export function ViewerLayout({ projectId }) {
         activeFloorApartment?.id ?? (isCsvBuilding ? selectedApartmentType : selectedApartmentId) ?? ''
       }
       data-selected-floor={selectedFloor ?? ''}
-      className={`flex h-dvh w-dvw overflow-hidden bg-[#F3F3F1] ${
+      className={`flex h-dvh w-dvw overflow-hidden bg-[var(--brand-charcoal)] ${
         isFullscreen
           ? 'p-0'
           : 'p-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] sm:p-3'
       }`}
     >
       <div
-        className={`relative flex h-full w-full overflow-hidden bg-white shadow-[0_2px_20px_rgba(0,0,0,0.06)] ${
-          isFullscreen ? 'rounded-none border-0' : 'rounded-2xl border border-black/8'
+        className={`relative flex h-full w-full overflow-hidden bg-[var(--brand-charcoal)] shadow-[0_8px_36px_rgba(0,0,0,0.45)] ${
+          isFullscreen ? 'rounded-none border-0' : 'rounded-2xl border border-[var(--glass-border)]'
         }`}
       >
         {/* Main 3D / Scrubbable Viewer Region */}
@@ -970,7 +992,7 @@ export function ViewerLayout({ projectId }) {
             <>
               <div className="pointer-events-none absolute inset-x-[max(0.75rem,env(safe-area-inset-left))] right-[max(0.75rem,env(safe-area-inset-right))] top-[max(0.5rem,env(safe-area-inset-top))] z-30 flex items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center">
-                  <BrandingBadge branding={project.branding} projectName={project.name} />
+                  <BrandingBadge branding={project.branding} projectName={project.name} compact />
                 </div>
 
                 {showBuildingSelector && (
@@ -992,7 +1014,7 @@ export function ViewerLayout({ projectId }) {
               </div>
 
               {(enableLandscape || enableBuilding || enableApartments) && (
-                <div className="pointer-events-none absolute inset-y-0 left-[max(0.5rem,env(safe-area-inset-left))] z-30 flex items-center">
+                <div className="pointer-events-none absolute bottom-2 left-[max(0.5rem,env(safe-area-inset-left))] top-[64px] z-30 flex items-center">
                   <TopNavigation
                     viewMode={viewMode}
                     onSelectMode={handleSelectMode}
@@ -1017,7 +1039,7 @@ export function ViewerLayout({ projectId }) {
           ) : (
             <div className="pointer-events-none absolute inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] z-30 flex flex-col items-center gap-2 sm:inset-x-4 sm:top-4">
               <div className="flex w-full items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center md:min-w-[140px]">
+                <div className="hidden min-w-0 items-center md:flex lg:min-w-[140px]">
                   <BrandingBadge branding={project.branding} projectName={project.name} />
                 </div>
 
@@ -1040,7 +1062,7 @@ export function ViewerLayout({ projectId }) {
                   highlightApartments={showApartmentHint && !showOnboarding}
                 />
 
-                <div className="flex shrink-0 items-center justify-end md:min-w-[140px]">
+                <div className="flex shrink-0 items-center justify-end lg:min-w-[140px]">
                   <CompassOverlay
                     angle={activeCompassAngle}
                     onResetNorth={handleResetNorth}
@@ -1156,9 +1178,9 @@ export function ViewerLayout({ projectId }) {
           {activePanorama && (
             <Suspense
               fallback={
-                <div className="pointer-events-auto fixed inset-0 z-[60] flex items-center justify-center bg-[#090A0C]/90">
-                  <div className="glass-surface flex items-center gap-2.5 rounded-full px-4 py-2 text-xs font-medium text-white shadow-xl sm:text-sm">
-                    <Loader2 className="h-4 w-4 animate-spin text-white" aria-hidden="true" />
+                <div className="pointer-events-auto fixed inset-0 z-[60] flex items-center justify-center bg-[rgba(21,22,20,0.92)]">
+                  <div className="glass-surface flex items-center gap-2.5 rounded-full px-4 py-2 text-xs font-medium text-[var(--brand-ivory)] shadow-xl sm:text-sm">
+                    <Loader2 className="h-4 w-4 animate-spin text-[var(--brand-gold)]" aria-hidden="true" />
                     <span>Loading {activePanorama.roomName || 'Panorama'}…</span>
                   </div>
                 </div>

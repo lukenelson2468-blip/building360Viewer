@@ -538,7 +538,7 @@ export function PanoramaViewer({
       data-panorama-viewer="true"
       onPointerDown={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
-      className={`pointer-events-auto fixed inset-0 z-[60] flex flex-col overflow-hidden bg-[#090A0C] transition-opacity duration-[220ms] ease-out ${
+      className={`pointer-events-auto fixed inset-0 z-[60] flex flex-col overflow-hidden bg-[var(--brand-charcoal)] transition-opacity duration-[220ms] ease-out ${
         isVisible ? 'opacity-100' : 'opacity-0'
       }`}
     >
@@ -561,15 +561,15 @@ export function PanoramaViewer({
             onClick={requestClose}
             aria-label="Back to floor plan"
             title="Back to floor plan"
-            className="glass-surface glass-button !h-[42px] !min-h-[42px] gap-1.5 rounded-full px-3.5 text-xs font-medium text-white shadow-[0_8px_24px_rgba(0,0,0,0.35)] sm:text-[13px]"
+            className="glass-surface glass-button !h-[42px] !min-h-[42px] gap-1.5 rounded-full px-3.5 text-xs font-medium text-[var(--brand-ivory)] shadow-[0_8px_24px_rgba(0,0,0,0.4)] sm:text-[13px]"
           >
-            <ArrowLeft className="h-4 w-4 text-white" aria-hidden="true" />
+            <ArrowLeft className="h-4 w-4 text-current" aria-hidden="true" />
             <span>Back</span>
           </button>
 
           <div
             aria-label={`Viewing ${roomName}`}
-            className="glass-surface inline-flex h-[42px] items-center rounded-full px-4 text-xs font-semibold tracking-wide text-white shadow-[0_8px_24px_rgba(0,0,0,0.35)] sm:text-[13px]"
+            className="glass-surface inline-flex h-[42px] items-center rounded-full px-4 text-xs font-semibold tracking-[0.06em] text-[var(--brand-ivory)] shadow-[0_8px_24px_rgba(0,0,0,0.4)] sm:text-[13px]"
           >
             <span>{roomName}</span>
           </div>
@@ -577,20 +577,23 @@ export function PanoramaViewer({
 
         <div className="glass-toolbar pointer-events-auto">
           {canFullscreen && (
-            <button
-              type="button"
-              onClick={handleToggleFullscreen}
-              aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-              aria-pressed={isFullscreen}
-              title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
-              className="glass-button !h-[40px] !min-h-[40px] !w-[40px] !min-w-[40px] p-0"
-            >
-              {isFullscreen ? (
-                <Minimize2 className="h-4 w-4 text-white" aria-hidden="true" />
-              ) : (
-                <Maximize2 className="h-4 w-4 text-white" aria-hidden="true" />
-              )}
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={handleToggleFullscreen}
+                aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+                aria-pressed={isFullscreen}
+                title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
+                className="glass-button !h-[40px] !min-h-[40px] !w-[40px] !min-w-[40px] p-0"
+              >
+                {isFullscreen ? (
+                  <Minimize2 className="h-4 w-4 text-current" aria-hidden="true" />
+                ) : (
+                  <Maximize2 className="h-4 w-4 text-current" aria-hidden="true" />
+                )}
+              </button>
+              <span aria-hidden="true" className="glass-divider" />
+            </>
           )}
 
           <button
@@ -600,7 +603,7 @@ export function PanoramaViewer({
             title="Close"
             className="glass-button !h-[40px] !min-h-[40px] !w-[40px] !min-w-[40px] p-0"
           >
-            <X className="h-4 w-4 text-white" aria-hidden="true" />
+            <X className="h-4 w-4 text-current" aria-hidden="true" />
           </button>
         </div>
       </div>
@@ -613,8 +616,8 @@ export function PanoramaViewer({
             hasInteracted ? 'opacity-0' : 'opacity-100'
           }`}
         >
-          <div className="glass-surface flex items-center gap-2 rounded-full px-4 py-2 text-xs font-medium text-white shadow-[0_10px_28px_rgba(0,0,0,0.4)] sm:text-[13px]">
-            <Move className="h-3.5 w-3.5 animate-pulse text-white" aria-hidden="true" />
+          <div className="glass-surface flex items-center gap-2 rounded-full px-4 py-2 text-xs font-medium text-[var(--brand-ivory)] shadow-[0_10px_28px_rgba(0,0,0,0.45)] sm:text-[13px]">
+            <Move className="h-3.5 w-3.5 animate-pulse text-[var(--brand-gold)]" aria-hidden="true" />
             <span>Drag to explore</span>
           </div>
         </div>
@@ -622,9 +625,9 @@ export function PanoramaViewer({
 
       {/* Subtle loading indicator while panorama image is loading */}
       {isLoading && !error && (
-        <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-black/55">
-          <div className="glass-surface flex items-center gap-2.5 rounded-full px-4 py-2 text-xs font-medium text-white shadow-xl sm:text-sm">
-            <Loader2 className="h-4 w-4 animate-spin text-white" aria-hidden="true" />
+        <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-[rgba(21,22,20,0.62)]">
+          <div className="glass-surface flex items-center gap-2.5 rounded-full px-4 py-2 text-xs font-medium text-[var(--brand-ivory)] shadow-xl sm:text-sm">
+            <Loader2 className="h-4 w-4 animate-spin text-[var(--brand-gold)]" aria-hidden="true" />
             <span>Loading {roomName}…</span>
           </div>
         </div>
@@ -632,13 +635,13 @@ export function PanoramaViewer({
 
       {/* Graceful error fallback */}
       {error && (
-        <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-black/75 p-6">
-          <div className="glass-surface max-w-xs rounded-2xl p-5 text-center text-white shadow-2xl">
+        <div className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-[rgba(12,13,11,0.78)] p-6">
+          <div className="glass-surface max-w-xs rounded-2xl p-5 text-center text-[var(--brand-ivory)] shadow-2xl">
             <p className="text-sm font-semibold">{error}</p>
             <button
               type="button"
               onClick={requestClose}
-              className="mt-3 cursor-pointer rounded-full bg-white px-4 py-1.5 text-xs font-semibold text-[#292B2E] transition hover:bg-white/90"
+              className="btn-brand-primary mt-3 cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold"
             >
               Return to floor plan
             </button>

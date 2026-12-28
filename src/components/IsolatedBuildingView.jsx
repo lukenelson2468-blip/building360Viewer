@@ -957,16 +957,16 @@ export function IsolatedBuildingView({
               title={floor.ariaLabel}
               style={{
                 backgroundColor: isSelected
-                  ? 'rgba(41, 43, 46, 0.92)'
+                  ? 'rgba(21, 22, 20, 0.94)'
                   : statusMeta.bgTint,
-                borderColor: isSelected ? '#FFFFFF' : statusMeta.borderColor,
+                borderColor: isSelected ? '#C8A46D' : statusMeta.borderColor,
                 boxShadow: isSelected
-                  ? `0 0 0 2px rgba(255,255,255,0.45), 0 4px 14px rgba(0,0,0,0.45)`
-                  : `0 0 10px ${statusMeta.glowColor}, 0 2px 8px rgba(0,0,0,0.35)`
+                  ? `0 0 0 2px rgba(200, 164, 109, 0.45), 0 4px 14px rgba(0, 0, 0, 0.5)`
+                  : `0 0 10px ${statusMeta.glowColor}, 0 2px 8px rgba(0, 0, 0, 0.35)`
               }}
               className={`${
                 hideOverlays ? 'pointer-events-none' : 'pointer-events-auto'
-              } absolute hidden -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border font-semibold leading-none text-white backdrop-blur-md transition-[background-color,border-color,transform,box-shadow] duration-150 hover:scale-110 focus-visible:outline-2 focus-visible:outline-white active:scale-95`}
+              } absolute hidden -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border font-semibold leading-none text-[var(--brand-ivory)] backdrop-blur-md transition-[background-color,border-color,transform,box-shadow] duration-150 hover:scale-110 focus-visible:outline-2 focus-visible:outline-[var(--brand-gold)] active:scale-95`}
             >
               {floor.label}
             </button>
@@ -987,16 +987,16 @@ export function IsolatedBuildingView({
             aria-label={`Filtered by ${selectedApartmentType}`}
             className={`glass-surface ${
               hideOverlays ? 'pointer-events-none' : 'pointer-events-auto'
-            } inline-flex items-center gap-2 rounded-full py-1 pl-3 pr-1.5 text-xs font-medium text-white shadow-[0_8px_24px_rgba(0,0,0,0.35)]`}
+            } inline-flex items-center gap-2 rounded-full border-[var(--brand-gold-border-strong)] py-1 pl-3 pr-1.5 text-xs font-medium text-[var(--brand-ivory)] shadow-[0_8px_24px_rgba(0,0,0,0.38)]`}
           >
-            <span>{selectedApartmentType}</span>
+            <span className="text-[var(--brand-gold)]">{selectedApartmentType}</span>
             <button
               type="button"
               onClick={onClearApartmentType}
               tabIndex={hideOverlays ? -1 : 0}
               aria-label={`Clear ${selectedApartmentType} filter`}
               title="Clear apartment filter"
-              className="flex h-5 w-5 items-center justify-center rounded-full bg-white/15 text-white transition duration-150 hover:bg-white/30 focus-visible:outline-2 focus-visible:outline-white"
+              className="flex h-5 w-5 items-center justify-center rounded-full border border-[var(--glass-border)] bg-[var(--glass-active)] text-[var(--brand-ivory)] transition duration-150 hover:bg-[rgba(200,164,109,0.28)] focus-visible:outline-2 focus-visible:outline-[var(--brand-gold)]"
             >
               <X className="h-3 w-3" aria-hidden="true" />
             </button>
@@ -1005,7 +1005,7 @@ export function IsolatedBuildingView({
 
         <div
           aria-label="Floor availability legend"
-          className="glass-surface pointer-events-auto hidden items-center gap-3 rounded-full px-3 py-1.5 text-[11px] font-medium text-white/95 shadow-[0_6px_20px_rgba(0,0,0,0.3)] sm:inline-flex"
+          className="glass-surface pointer-events-auto hidden items-center gap-3 rounded-full px-3 py-1.5 text-[11px] font-medium text-[var(--brand-ivory)]/95 shadow-[0_6px_20px_rgba(0,0,0,0.34)] sm:inline-flex"
         >
           {(['available', 'reserved', 'sold']).map((statusKey) => (
             <span key={statusKey} className="inline-flex items-center gap-1.5">
@@ -1025,15 +1025,15 @@ export function IsolatedBuildingView({
         <div
           data-loading={isLoading ? 'true' : 'false'}
           aria-hidden={!isLoading}
-          className={`pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-black/50 transition-opacity duration-300 ease-out ${
+          className={`pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-[rgba(21,22,20,0.72)] backdrop-blur-[4px] transition-opacity duration-300 ease-out ${
             isLoading ? 'opacity-100' : 'opacity-0'
           }`}
         >
           <div className="w-[min(76vw,300px)] sm:w-[320px]">
-            <div className="mb-2 flex items-baseline justify-between gap-4 text-xs font-medium tracking-wide text-white/90 sm:text-[13px]">
+            <div className="mb-2 flex items-baseline justify-between gap-4 text-xs font-medium tracking-[0.06em] text-[var(--brand-ivory)] sm:text-[13px]">
               <span>Loading building</span>
               {loadMode === 'determinate' && (
-                <span className="tabular-nums text-white/80">{loadProgress}%</span>
+                <span className="tabular-nums text-[var(--brand-gold)]">{loadProgress}%</span>
               )}
             </div>
             <div
@@ -1042,13 +1042,13 @@ export function IsolatedBuildingView({
               aria-valuemin={0}
               aria-valuemax={100}
               aria-valuenow={loadMode === 'determinate' ? loadProgress : undefined}
-              className="relative h-[3px] w-full overflow-hidden rounded-full bg-white/20"
+              className="relative h-[3px] w-full overflow-hidden rounded-full bg-[rgba(200,164,109,0.2)]"
             >
               {loadMode === 'indeterminate' ? (
-                <div className="loading-bar-indeterminate h-full rounded-full bg-white" />
+                <div className="loading-bar-indeterminate h-full rounded-full bg-[var(--brand-gold)]" />
               ) : (
                 <div
-                  className="h-full w-full origin-left rounded-full bg-white transition-transform duration-150 ease-out will-change-transform"
+                  className="h-full w-full origin-left rounded-full bg-[var(--brand-gold)] transition-transform duration-150 ease-out will-change-transform"
                   style={{ transform: `scaleX(${loadProgress / 100})` }}
                 />
               )}

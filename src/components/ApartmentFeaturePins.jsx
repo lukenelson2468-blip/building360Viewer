@@ -305,20 +305,20 @@ export function ApartmentFeaturePins({
               >
                 <span
                   aria-hidden="true"
-                  className={`relative flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border text-white backdrop-blur-[12px] ${
+                  className={`relative flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border text-[var(--brand-ivory)] backdrop-blur-[12px] ${
                     isCompact ? 'h-8 w-8' : 'h-9 w-9'
                   } ${
                     isRedIndicator
                       ? 'border-red-300/60 bg-red-500/35 shadow-[0_6px_18px_rgba(239,68,68,0.28)]'
-                      : 'border-white/25 bg-[rgba(41,43,46,0.65)] shadow-[0_6px_18px_rgba(0,0,0,0.28)]'
+                      : 'border-[var(--glass-border)] bg-[var(--glass-background)] shadow-[0_6px_18px_rgba(0,0,0,0.34)]'
                   }`}
                 >
-                  <IconComponent className="h-4 w-4 text-white" aria-hidden="true" />
+                  <IconComponent className="h-4 w-4 text-current" aria-hidden="true" />
                 </span>
 
                 {showLabel && (
                   <span
-                    className={`absolute top-0 -translate-y-1/2 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-medium text-white backdrop-blur-[12px] ${
+                    className={`absolute top-0 -translate-y-1/2 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-medium text-[var(--brand-ivory)] backdrop-blur-[12px] ${
                       labelSide === 'left'
                         ? isCompact
                           ? 'right-5'
@@ -329,7 +329,7 @@ export function ApartmentFeaturePins({
                     } ${
                       isRedIndicator
                         ? 'border-red-300/55 bg-red-500/30 shadow-[0_4px_14px_rgba(239,68,68,0.22)]'
-                        : 'border-white/25 bg-[rgba(41,43,46,0.65)] shadow-[0_4px_14px_rgba(0,0,0,0.25)]'
+                        : 'border-[var(--glass-border)] bg-[var(--glass-background)] shadow-[0_4px_14px_rgba(0,0,0,0.3)]'
                     }`}
                   >
                     {pin.label}
@@ -363,15 +363,15 @@ export function ApartmentFeaturePins({
                     : `Feature: ${pin.label}`
                 }
                 title={pin.panorama ? `${pin.label} — 360° View` : pin.label}
-                className={`pointer-events-auto relative flex -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border text-white shadow-[0_6px_18px_rgba(0,0,0,0.28)] backdrop-blur-[12px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-white ${
+                className={`pointer-events-auto relative flex -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border shadow-[0_6px_18px_rgba(0,0,0,0.34)] backdrop-blur-[12px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-[var(--brand-gold)] ${
                   isCompact ? 'h-8 w-8' : 'h-9 w-9'
                 } ${
                   isSelected
-                    ? 'border-white/80 bg-[rgba(41,43,46,0.92)] ring-2 ring-white/40'
-                    : 'border-white/25 bg-[rgba(41,43,46,0.65)] hover:bg-[rgba(41,43,46,0.86)]'
+                    ? 'border-[var(--brand-gold)] bg-[rgba(21,22,20,0.92)] text-[var(--brand-gold)] ring-2 ring-[rgba(200,164,109,0.35)]'
+                    : 'border-[var(--glass-border)] bg-[var(--glass-background)] text-[var(--brand-ivory)] hover:border-[var(--brand-gold-border-strong)] hover:bg-[var(--glass-background-elevated)]'
                 }`}
               >
-                <IconComponent className="h-4 w-4 text-white" aria-hidden="true" />
+                <IconComponent className="h-4 w-4 text-current" aria-hidden="true" />
               </button>
 
               {showLabel && (
@@ -382,7 +382,7 @@ export function ApartmentFeaturePins({
                   onClick={(e) => handlePinClick(e, pin)}
                   tabIndex={-1}
                   aria-hidden="true"
-                  className={`pointer-events-auto absolute top-0 -translate-y-1/2 cursor-pointer whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-medium text-white shadow-[0_4px_14px_rgba(0,0,0,0.25)] backdrop-blur-[12px] transition-colors duration-150 ${
+                  className={`pointer-events-auto absolute top-0 -translate-y-1/2 cursor-pointer whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-medium shadow-[0_4px_14px_rgba(0,0,0,0.3)] backdrop-blur-[12px] transition-colors duration-150 ${
                     labelSide === 'left'
                       ? isCompact
                         ? 'right-5'
@@ -392,8 +392,8 @@ export function ApartmentFeaturePins({
                         : 'left-6'
                   } ${
                     isSelected
-                      ? 'border-white/75 bg-[rgba(41,43,46,0.92)]'
-                      : 'border-white/25 bg-[rgba(41,43,46,0.65)] hover:bg-[rgba(41,43,46,0.86)]'
+                      ? 'border-[var(--brand-gold)] bg-[rgba(21,22,20,0.92)] text-[var(--brand-gold)]'
+                      : 'border-[var(--glass-border)] bg-[var(--glass-background)] text-[var(--brand-ivory)] hover:border-[var(--brand-gold-border-strong)] hover:bg-[var(--glass-background-elevated)]'
                   }`}
                 >
                   {pin.label}
@@ -415,7 +415,7 @@ export function ApartmentFeaturePins({
           aria-hidden={!popoverVisible}
           style={popoverStyle}
           onPointerDown={(e) => e.stopPropagation()}
-          className={`glass-surface absolute z-30 flex flex-col overflow-hidden rounded-[18px] p-3.5 text-left text-white shadow-[0_14px_34px_rgba(0,0,0,0.42)] transition-[opacity,transform] duration-180 ease-out ${
+          className={`glass-surface absolute z-30 flex flex-col overflow-hidden rounded-[18px] p-3.5 text-left text-[var(--brand-ivory)] shadow-[0_14px_38px_rgba(0,0,0,0.48)] transition-[opacity,transform] duration-180 ease-out ${
             popoverVisible
               ? 'pointer-events-auto opacity-100'
               : 'pointer-events-none opacity-0'
@@ -423,13 +423,13 @@ export function ApartmentFeaturePins({
         >
           <div className="flex shrink-0 items-start justify-between gap-2">
             <div className="flex min-w-0 items-center gap-2">
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-white/15">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--glass-border)] bg-[var(--glass-active)] text-[var(--brand-gold)]">
                 {(() => {
                   const PopIcon = getFeatureIcon(activePopover.pin);
-                  return <PopIcon className="h-4 w-4 text-white" aria-hidden="true" />;
+                  return <PopIcon className="h-4 w-4 text-current" aria-hidden="true" />;
                 })()}
               </span>
-              <h4 className="truncate text-xs font-semibold text-white sm:text-sm">
+              <h4 className="truncate text-xs font-semibold tracking-[0.02em] text-[var(--brand-ivory)] sm:text-sm">
                 {activePopover.pin.label}
               </h4>
             </div>
@@ -439,7 +439,7 @@ export function ApartmentFeaturePins({
               onClick={() => onSelectFeature?.(null)}
               aria-label="Close feature details"
               title="Close"
-              className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/12 text-white transition hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-white"
+              className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[var(--glass-border)] bg-[var(--glass-active)] text-[var(--brand-ivory)] transition hover:bg-[rgba(200,164,109,0.24)] focus-visible:outline-2 focus-visible:outline-[var(--brand-gold)]"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
@@ -449,12 +449,12 @@ export function ApartmentFeaturePins({
             (activePopover.pin.bulletPoints && activePopover.pin.bulletPoints.length > 0)) && (
             <div className="mt-2.5 min-h-0 flex-1 overflow-y-auto pr-0.5">
               {activePopover.pin.bulletPoints && activePopover.pin.bulletPoints.length > 0 && (
-                <ul className="space-y-1.5 text-left text-[11px] leading-snug text-white/90 sm:text-xs">
+                <ul className="space-y-1.5 text-left text-[11px] leading-snug text-[var(--brand-ivory)]/90 sm:text-xs">
                   {activePopover.pin.bulletPoints.map((point, idx) => (
                     <li key={idx} className="flex items-start gap-2">
                       <span
                         aria-hidden="true"
-                        className="mt-[6px] h-1 w-1 shrink-0 rounded-full bg-white/80"
+                        className="mt-[6px] h-1 w-1 shrink-0 rounded-full bg-[var(--brand-gold)]"
                       />
                       <span className="min-w-0 break-words">{point}</span>
                     </li>
@@ -463,7 +463,7 @@ export function ApartmentFeaturePins({
               )}
 
               {activePopover.pin.description && (
-                <p className="text-left text-[11px] leading-relaxed text-white/85">
+                <p className="text-left text-[11px] leading-relaxed text-[var(--brand-ivory)]/85">
                   {activePopover.pin.description}
                 </p>
               )}

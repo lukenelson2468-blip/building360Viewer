@@ -24,7 +24,8 @@ export function ZoomControls({
   const resetSizeClass = compact
     ? '!h-8 !min-h-[32px] !min-w-[44px] px-1.5 text-[11px]'
     : 'h-[44px] min-w-[50px] px-2 text-xs';
-  const iconClass = compact ? 'h-3.5 w-3.5 text-white' : 'h-4 w-4 text-white';
+  const iconClass = compact ? 'h-3.5 w-3.5 text-current' : 'h-4 w-4 text-current';
+  const dividerClass = compact ? 'glass-divider !h-4' : 'glass-divider';
 
   return (
     <div
@@ -49,17 +50,23 @@ export function ZoomControls({
         <Minus className={iconClass} aria-hidden="true" />
       </button>
 
+      <span aria-hidden="true" className={dividerClass} />
+
       <button
         type="button"
         onClick={onResetZoom}
         disabled={disabled || isAtMin}
         aria-label={`Reset zoom (${zoomPercent}%)`}
         title={isAtMin ? `Zoom ${zoomPercent}%` : `Reset zoom (${zoomPercent}% → 100%)`}
-        className={`glass-button gap-1 font-semibold tabular-nums text-white ${resetSizeClass}`}
+        className={`glass-button gap-1 font-semibold tabular-nums text-[var(--brand-ivory)] ${resetSizeClass}`}
       >
-        {!isAtMin && <RotateCcw className="h-3 w-3 shrink-0 text-white/85" aria-hidden="true" />}
+        {!isAtMin && (
+          <RotateCcw className="h-3 w-3 shrink-0 text-[var(--brand-gold)]" aria-hidden="true" />
+        )}
         <span>{zoomPercent}%</span>
       </button>
+
+      <span aria-hidden="true" className={dividerClass} />
 
       <button
         type="button"

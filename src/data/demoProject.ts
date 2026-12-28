@@ -1,4 +1,5 @@
 import heroBuildingUrl from '../3DFiles/HeroBuilding.glb?url';
+import aatmaLogoUrl from '../assets/aatma-logo.svg?url';
 import type { Branding } from '../types/branding';
 import type { Building } from '../types/building';
 import type { Developer } from '../types/developer';
@@ -31,15 +32,22 @@ const demoBuilding: Building = {
 };
 
 export const demoBranding: Branding = {
-  developerName: 'Demo Developments',
-  primaryColor: '#292B2E',
-  secondaryColor: '#FAFAF8',
-  accentColor: '#F59E0B'
+  developerName: 'Aatma Developers',
+  logo: {
+    id: 'media-logo-aatma-developers',
+    type: 'logo',
+    name: 'Aatma Developers Logo',
+    url: aatmaLogoUrl,
+    mimeType: 'image/svg+xml'
+  },
+  primaryColor: '#151614',
+  secondaryColor: '#F5F1E7',
+  accentColor: '#C8A46D'
 };
 
 export const demoDeveloper: Developer = {
   id: DEMO_DEVELOPER_ID,
-  name: 'Demo Developments',
+  name: 'Aatma Developers',
   branding: demoBranding,
   projectIds: [DEMO_PROJECT_ID]
 };
@@ -48,7 +56,7 @@ export const demoProject: Project = {
   id: DEMO_PROJECT_ID,
   developerId: DEMO_DEVELOPER_ID,
   name: 'Horizon Residences',
-  description: 'Interactive 3D architectural presentation demo project.',
+  description: 'Interactive 3D architectural residence explorer by Aatma Developers.',
   location: 'Demonstration District',
   status: 'published',
   buildings: [demoBuilding],

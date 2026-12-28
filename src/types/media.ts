@@ -4,7 +4,8 @@ export type MediaType =
   | 'model'
   | 'panorama'
   | 'image-sequence'
-  | 'gallery-image';
+  | 'gallery-image'
+  | 'logo';
 
 export interface MediaAsset {
   id: string;

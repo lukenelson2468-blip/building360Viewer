@@ -9,15 +9,17 @@ export function CompassOverlay({ angle = 0, onResetNorth }) {
         onClick={onResetNorth}
         title={`Compass (${displayAngle}°) — Reset North`}
         aria-label={`Compass heading ${displayAngle} degrees, reset North`}
-        className="glass-button relative h-[44px] w-[44px] p-0"
+        className="glass-button group relative h-[44px] w-[44px] p-0"
       >
-        <span className="text-sm font-bold tracking-tight text-white">N</span>
+        <span className="text-sm font-semibold tracking-tight text-[var(--brand-ivory)] transition-colors group-hover:text-[var(--brand-gold)]">
+          N
+        </span>
         <span
           aria-hidden="true"
           className="pointer-events-none absolute inset-0"
           style={{ transform: `rotate(${normalized}deg)` }}
         >
-          <span className="absolute left-1/2 top-1 h-0 w-0 -translate-x-1/2 border-x-[4px] border-b-[6px] border-x-transparent border-b-white" />
+          <span className="absolute left-1/2 top-1 h-0 w-0 -translate-x-1/2 border-x-[4px] border-b-[6px] border-x-transparent border-b-[var(--brand-ivory)] transition-colors group-hover:border-b-[var(--brand-gold)]" />
         </span>
       </button>
     </div>

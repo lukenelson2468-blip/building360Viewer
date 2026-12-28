@@ -239,12 +239,12 @@ export function FloorModelViewer({ modelUrl }) {
   }, [modelUrl]);
 
   return (
-    <div className="relative h-full w-full touch-none select-none bg-[#151515]">
+    <div className="relative h-full w-full touch-none select-none bg-[var(--brand-charcoal)]">
       <div ref={containerRef} className="h-full w-full" />
 
       {loading && (
-        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/65 text-sm text-white backdrop-blur-sm">
-          <Loader2 className="mr-2 h-5 w-5 animate-spin text-amber-400" />
+        <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-[rgba(21,22,20,0.72)] text-sm text-[var(--brand-ivory)] backdrop-blur-sm">
+          <Loader2 className="mr-2 h-5 w-5 animate-spin text-[var(--brand-gold)]" />
           <span>{loadingText}</span>
         </div>
       )}

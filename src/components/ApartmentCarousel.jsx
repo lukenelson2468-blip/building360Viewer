@@ -243,7 +243,7 @@ export function ApartmentCarousel({
           {orderedApartments.length === 0 ? (
             <div
               style={{ width: 'var(--carousel-card-w)' }}
-              className="pointer-events-auto rounded-3xl border border-black/10 bg-white/95 p-6 text-center text-xs text-neutral-500 shadow-xl"
+              className="glass-surface pointer-events-auto rounded-3xl p-6 text-center text-xs text-[var(--brand-muted)] shadow-xl"
             >
               No apartments available for this building.
             </div>
@@ -297,14 +297,19 @@ export function ApartmentCarousel({
                       : 'px-3 py-1.5 text-xs'
                   }`}
                 >
-                  <ChevronLeft className="h-5 w-5 text-white" aria-hidden="true" />
+                  <ChevronLeft className="h-5 w-5 text-current" aria-hidden="true" />
                   <span>Prev</span>
                 </button>
 
-                <span className="min-w-[44px] px-1 text-center font-mono text-[11px] font-semibold text-white/85 sm:min-w-[48px] sm:text-xs">
-                  {String(frontOriginalIndex + 1).padStart(2, '0')} /{' '}
+                <span aria-hidden="true" className="glass-divider" />
+
+                <span className="min-w-[44px] px-1 text-center font-mono text-[11px] font-semibold text-[var(--brand-ivory)] sm:min-w-[48px] sm:text-xs">
+                  {String(frontOriginalIndex + 1).padStart(2, '0')}{' '}
+                  <span className="text-[var(--brand-muted)]">/</span>{' '}
                   {String(apartments.length).padStart(2, '0')}
                 </span>
+
+                <span aria-hidden="true" className="glass-divider" />
 
                 <button
                   type="button"
@@ -319,7 +324,7 @@ export function ApartmentCarousel({
                   }`}
                 >
                   <span>Next</span>
-                  <ChevronRight className="h-5 w-5 text-white" aria-hidden="true" />
+                  <ChevronRight className="h-5 w-5 text-current" aria-hidden="true" />
                 </button>
               </div>
             </>

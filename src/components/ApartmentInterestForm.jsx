@@ -125,15 +125,15 @@ export function ApartmentInterestForm({
       aria-modal="true"
       aria-label={isSold ? 'Enquire about similar apartments' : 'Express interest enquiry form'}
       onPointerDown={(e) => e.stopPropagation()}
-      className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-black/55 p-3 backdrop-blur-sm sm:p-4"
+      className="pointer-events-auto absolute inset-0 z-30 flex items-center justify-center bg-[rgba(12,13,11,0.65)] p-3 backdrop-blur-sm sm:p-4"
     >
-      <div className="glass-surface flex max-h-full w-full max-w-md flex-col overflow-hidden rounded-3xl bg-[#202225]/95 text-white shadow-[0_24px_60px_rgba(0,0,0,0.48)]">
-        <div className="flex shrink-0 items-center justify-between border-b border-white/12 px-4 py-3 sm:px-5">
+      <div className="glass-surface flex max-h-full w-full max-w-md flex-col overflow-hidden rounded-3xl bg-[rgba(21,22,20,0.94)] text-[var(--brand-ivory)] shadow-[0_24px_60px_rgba(0,0,0,0.56)]">
+        <div className="flex shrink-0 items-center justify-between border-b border-[var(--glass-border)] px-4 py-3 sm:px-5">
           <div className="min-w-0">
-            <h3 className="truncate text-sm font-semibold sm:text-base">
+            <h3 className="brand-heading truncate text-sm font-semibold text-[var(--brand-ivory)] sm:text-base">
               {isSold ? 'Enquire About Similar Apartments' : 'Express Interest'}
             </h3>
-            <p className="text-[11px] text-white/65">
+            <p className="text-[11px] text-[var(--brand-muted)]">
               Reference: Unit {apartment.id} · {apartment.type}
             </p>
           </div>
@@ -144,18 +144,18 @@ export function ApartmentInterestForm({
             title="Close"
             className="glass-button !h-9 !min-h-[36px] !w-9 !min-w-[36px] rounded-full p-0"
           >
-            <X className="h-4 w-4 text-white" aria-hidden="true" />
+            <X className="h-4 w-4 text-current" aria-hidden="true" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4 sm:p-5">
           {/* Selected Apartment Reference Summary */}
-          <div className="rounded-2xl border border-white/12 bg-white/[0.05] p-3 text-xs">
+          <div className="rounded-2xl border border-[var(--glass-border)] bg-[rgba(245,241,231,0.03)] p-3 text-xs">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-semibold text-white">
+              <span className="font-semibold text-[var(--brand-ivory)]">
                 {apartment.type} · Unit {apartment.id}
               </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2 py-0.5 text-[11px] font-medium">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--glass-border)] bg-[rgba(21,22,20,0.65)] px-2 py-0.5 text-[11px] font-medium text-[var(--brand-ivory)]">
                 <span
                   aria-hidden="true"
                   style={{ backgroundColor: statusMeta.color }}
@@ -164,7 +164,7 @@ export function ApartmentInterestForm({
                 {statusMeta.label}
               </span>
             </div>
-            <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-white/75">
+            <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-[var(--brand-muted)]">
               <span>Floor {apartment.floor}</span>
               <span>{apartment.area.toLocaleString()} sq ft</span>
               <span>
@@ -178,9 +178,9 @@ export function ApartmentInterestForm({
             <div>
               <label
                 htmlFor="enquiry-full-name"
-                className="mb-1 block text-[11px] font-medium text-white/80"
+                className="mb-1 block text-[11px] font-medium text-[var(--brand-ivory)]/85"
               >
-                Full name <span className="text-amber-400">*</span>
+                Full name <span className="text-[var(--brand-gold)]">*</span>
               </label>
               <input
                 ref={nameInputRef}
@@ -190,7 +190,7 @@ export function ApartmentInterestForm({
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Your full name"
-                className="w-full rounded-xl border border-white/18 bg-white/[0.07] px-3 py-2 text-xs text-white placeholder-white/40 transition focus:border-white/50 focus:outline-none sm:text-sm"
+                className="w-full rounded-xl border border-[var(--glass-border)] bg-[rgba(245,241,231,0.04)] px-2.5 py-2 text-xs text-[var(--brand-ivory)] placeholder-[var(--brand-muted)]/70 transition focus:border-[var(--brand-gold)] focus:outline-none focus:ring-1 focus:ring-[rgba(200,164,109,0.35)]"
               />
             </div>
 
@@ -198,7 +198,7 @@ export function ApartmentInterestForm({
               <div>
                 <label
                   htmlFor="enquiry-phone"
-                  className="mb-1 block text-[11px] font-medium text-white/80"
+                  className="mb-1 block text-[11px] font-medium text-[var(--brand-ivory)]/85"
                 >
                   Phone number
                 </label>
@@ -209,14 +209,14 @@ export function ApartmentInterestForm({
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="+1 555 010 2030"
-                  className="w-full rounded-xl border border-white/18 bg-white/[0.07] px-3 py-2 text-xs text-white placeholder-white/40 transition focus:border-white/50 focus:outline-none sm:text-sm"
+                  className="w-full rounded-xl border border-[var(--glass-border)] bg-[rgba(245,241,231,0.04)] px-2.5 py-2 text-xs text-[var(--brand-ivory)] placeholder-[var(--brand-muted)]/70 transition focus:border-[var(--brand-gold)] focus:outline-none focus:ring-1 focus:ring-[rgba(200,164,109,0.35)]"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="enquiry-email"
-                  className="mb-1 block text-[11px] font-medium text-white/80"
+                  className="mb-1 block text-[11px] font-medium text-[var(--brand-ivory)]/85"
                 >
                   Email address
                 </label>
@@ -227,7 +227,7 @@ export function ApartmentInterestForm({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@example.com"
-                  className="w-full rounded-xl border border-white/18 bg-white/[0.07] px-3 py-2 text-xs text-white placeholder-white/40 transition focus:border-white/50 focus:outline-none sm:text-sm"
+                  className="w-full rounded-xl border border-[var(--glass-border)] bg-[rgba(245,241,231,0.04)] px-2.5 py-2 text-xs text-[var(--brand-ivory)] placeholder-[var(--brand-muted)]/70 transition focus:border-[var(--brand-gold)] focus:outline-none focus:ring-1 focus:ring-[rgba(200,164,109,0.35)]"
                 />
               </div>
             </div>
@@ -235,7 +235,7 @@ export function ApartmentInterestForm({
             <div>
               <label
                 htmlFor="enquiry-message"
-                className="mb-1 block text-[11px] font-medium text-white/80"
+                className="mb-1 block text-[11px] font-medium text-[var(--brand-ivory)]/85"
               >
                 Message (optional)
               </label>
@@ -249,7 +249,7 @@ export function ApartmentInterestForm({
                     ? 'Let us know your preferred floor range or move-in timeline…'
                     : 'Preferred viewing time or questions…'
                 }
-                className="w-full resize-none rounded-xl border border-white/18 bg-white/[0.07] px-3 py-2 text-xs text-white placeholder-white/40 transition focus:border-white/50 focus:outline-none sm:text-sm"
+                className="w-full resize-none rounded-xl border border-[var(--glass-border)] bg-[rgba(245,241,231,0.04)] px-2.5 py-2 text-xs text-[var(--brand-ivory)] placeholder-[var(--brand-muted)]/70 transition focus:border-[var(--brand-gold)] focus:outline-none focus:ring-1 focus:ring-[rgba(200,164,109,0.35)]"
               />
             </div>
           </div>
@@ -270,10 +270,17 @@ export function ApartmentInterestForm({
               className={`flex items-start gap-2 rounded-xl border px-3 py-2 text-[11px] ${
                 submissionFeedback.kind === 'delivered'
                   ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-100'
-                  : 'border-amber-400/40 bg-amber-500/15 text-amber-100'
+                  : 'border-[var(--brand-gold-border-strong)] bg-[var(--glass-active)] text-[var(--brand-ivory)]'
               }`}
             >
-              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <Info
+                className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
+                  submissionFeedback.kind === 'delivered'
+                    ? 'text-emerald-300'
+                    : 'text-[var(--brand-gold)]'
+                }`}
+                aria-hidden="true"
+              />
               <span>{submissionFeedback.text}</span>
             </div>
           )}
@@ -282,14 +289,14 @@ export function ApartmentInterestForm({
             <button
               type="button"
               onClick={onClose}
-              className="glass-button !min-h-[38px] px-3.5 text-xs font-medium text-white/85"
+              className="glass-button !min-h-[38px] px-3.5 text-xs font-medium text-[var(--brand-muted)] hover:text-[var(--brand-ivory)]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-xl bg-white px-4 text-xs font-semibold text-[#292B2E] transition hover:bg-white/90 focus-visible:outline-2 focus-visible:outline-white active:scale-95 disabled:opacity-50"
+              className="btn-brand-primary inline-flex min-h-[38px] cursor-pointer items-center justify-center rounded-xl px-4 text-xs font-semibold tracking-[0.02em]"
             >
               {isSubmitting ? 'Submitting…' : 'Submit Enquiry'}
             </button>
