@@ -56,8 +56,9 @@ export function ViewerLayout({ projectId }) {
   const [selectedFloor, setSelectedFloor] = useState(null);
   const [selectedApartmentId, setSelectedApartmentId] = useState(null);
   const [floorPlanViewMode, setFloorPlanViewMode] = useState('3d');
-  const [showApartmentFeatures, setShowApartmentFeatures] = useState(false);
+  const [showApartmentFeatures, setShowApartmentFeatures] = useState(true);
   const [selectedFeatureId, setSelectedFeatureId] = useState(null);
+  const lastActiveApartmentTypeRef = useRef(null);
   const [activePanorama, setActivePanorama] = useState(null);
   const [isInterestFormOpen, setIsInterestFormOpen] = useState(false);
   const [isFloorPlanExpanded, setIsFloorPlanExpanded] = useState(false);
@@ -316,12 +317,26 @@ export function ViewerLayout({ projectId }) {
     [showApartmentFeatures]
   );
 
-  // Reset feature pin toggle & selection when switching apartment types or clearing selection
+  // Enable Explore Interior by default when opening an apartment floor plan or switching
+  // apartment types, while preserving the user's toggle preference across floors of the same type.
   const activeFloorApartmentType = activeFloorApartment?.type ?? null;
   useEffect(() => {
-    setShowApartmentFeatures(false);
-    setSelectedFeatureId(null);
-  }, [activeFloorApartmentType]);
+    if (selectedFloor === null) {
+      lastActiveApartmentTypeRef.current = null;
+      setShowApartmentFeatures(true);
+      setSelectedFeatureId(null);
+      return;
+    }
+
+    if (
+      activeFloorApartmentType &&
+      lastActiveApartmentTypeRef.current !== activeFloorApartmentType
+    ) {
+      lastActiveApartmentTypeRef.current = activeFloorApartmentType;
+      setShowApartmentFeatures(true);
+      setSelectedFeatureId(null);
+    }
+  }, [selectedFloor, activeFloorApartmentType]);
 
   // Clear open feature popup or panorama when switching units or leaving 3D mode
   useEffect(() => {

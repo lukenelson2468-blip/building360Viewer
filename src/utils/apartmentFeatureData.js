@@ -9,22 +9,33 @@ import {
   Trees,
   Utensils
 } from 'lucide-react';
+import raw2BhkPins from '../data/2BHK_pins.json';
 import raw3BhkPins from '../data/3BHK_pins.json';
-import { getPanoramaConfig } from './panoramaAssets';
+import raw4BhkPins from '../data/4bhk_pins.json';
+import { getPanoramaConfig, getPanoramaForApartmentPin } from './panoramaAssets';
 
 /**
  * Centralized registry of raw feature pin JSON files keyed by apartment type.
- * Add future 2BHK or 4BHK JSON imports here without modifying the viewer components.
+ * Uses exact on-disk filenames (case-sensitive for Linux/Vercel production builds).
  */
 const RAW_FEATURE_DATASETS_BY_TYPE = {
-  '3BHK': raw3BhkPins
+  '2BHK': raw2BhkPins,
+  '3BHK': raw3BhkPins,
+  '4BHK': raw4BhkPins
 };
 
 /**
  * Optional per-pin UI metadata kept separate from Blender's exported coordinate JSON
- * so re-exporting coordinates never overwrites popup text or interaction settings.
+ * so re-exporting coordinates never overwrites labels or interaction settings.
+ * Panorama assets are resolved centrally via APARTMENT_PANORAMA_PINS in panoramaAssets.js.
  */
 const APARTMENT_FEATURE_METADATA = {
+  '2BHK': {
+    POI_LivingRoom: {
+      label: 'Living Room',
+      clickable: true
+    }
+  },
   '3BHK': {
     POI_Entrance: {
       label: 'Entrance',
@@ -33,8 +44,13 @@ const APARTMENT_FEATURE_METADATA = {
     },
     POI_View: {
       label: 'Living Room',
-      clickable: true,
-      panoramaId: '3bhk-living'
+      clickable: true
+    }
+  },
+  '4BHK': {
+    POI_MasterBedRoom: {
+      label: 'Master Bedroom',
+      clickable: true
     }
   }
 };
@@ -46,6 +62,11 @@ function sanitizeFeatureFrame(frame, renderWidth, renderHeight) {
 
   let x = typeof frame.x === 'number' && Number.isFinite(frame.x) ? frame.x : -1;
   let y = typeof frame.y === 'number' && Number.isFinite(frame.y) ? frame.y : -1;
+  const occluded = frame.occluded === true;
+
+  if (frame.visible === false || occluded) {
+    return { x, y, visible: false, occluded };
+  }
 
   // Support pixel-based exports if original render dimensions are provided and values exceed 1
   if (renderWidth > 0 && renderHeight > 0 && (Math.abs(x) > 1.5 || Math.abs(y) > 1.5)) {
@@ -54,17 +75,16 @@ function sanitizeFeatureFrame(frame, renderWidth, renderHeight) {
   }
 
   const inBounds = x >= 0 && x <= 1 && y >= 0 && y <= 1;
-  const occluded = frame.occluded === true;
-  const visible = frame.visible !== false && !occluded && inBounds;
+  const visible = !occluded && inBounds;
 
   return { x, y, visible, occluded };
 }
 
 /**
  * Parse and validate an apartment feature pins JSON dataset into a consistent
- * 0-based frame-indexed structure.
+ * 0-based frame-indexed structure without modifying or inventing coordinates.
  */
-export function parseApartmentFeatureDataset(raw, metadataOverrides = {}) {
+export function parseApartmentFeatureDataset(raw, metadataOverrides = {}, apartmentType = null) {
   if (!raw || typeof raw !== 'object') return null;
 
   const frameStart =
@@ -178,7 +198,9 @@ export function parseApartmentFeatureDataset(raw, metadataOverrides = {}) {
         : typeof item.panoramaId === 'string'
           ? item.panoramaId
           : null;
-    const basePanorama = panoramaId ? getPanoramaConfig(panoramaId) : null;
+    const basePanorama = panoramaId
+      ? getPanoramaConfig(panoramaId)
+      : getPanoramaForApartmentPin(apartmentType, rawId);
     const inlinePanorama =
       override.panorama && typeof override.panorama === 'object'
         ? override.panorama
@@ -221,8 +243,7 @@ export function parseApartmentFeatureDataset(raw, metadataOverrides = {}) {
       frames = rawFrames.map((f) => sanitizeFeatureFrame(f, imageWidth, imageHeight));
     }
 
-    const hasAnyVisibleFrame = frames.some((f) => f.visible);
-    if (!enabled || !hasAnyVisibleFrame) continue;
+    if (!enabled || frames.length === 0) continue;
 
     pins.push({
       id: rawId,
@@ -234,6 +255,7 @@ export function parseApartmentFeatureDataset(raw, metadataOverrides = {}) {
       tone,
       panorama,
       enabled,
+      hasVisibleFrames: frames.some((f) => f.visible),
       frames
     });
   }
@@ -256,13 +278,13 @@ const PARSED_DATASETS_BY_TYPE = Object.fromEntries(
   Object.entries(RAW_FEATURE_DATASETS_BY_TYPE)
     .map(([aptType, raw]) => [
       aptType,
-      parseApartmentFeatureDataset(raw, APARTMENT_FEATURE_METADATA[aptType] ?? {})
+      parseApartmentFeatureDataset(raw, APARTMENT_FEATURE_METADATA[aptType] ?? {}, aptType)
     ])
     .filter(([, parsed]) => Boolean(parsed))
 );
 
 /**
- * Retrieve the validated feature pin dataset for an apartment type (e.g. '3BHK'),
+ * Retrieve the validated feature pin dataset for an apartment type (e.g. '2BHK', '3BHK', '4BHK'),
  * or `null` if none is configured.
  */
 export function getApartmentFeatureDataset(apartmentType) {
@@ -278,7 +300,7 @@ export function hasApartmentFeatureData(apartmentType) {
 }
 
 /**
- * Determine a fitting Lucide icon strictly from the supplied feature's JSON fields.
+ * Determine a consistent, fitting Lucide icon from the feature's JSON fields.
  */
 export function getFeatureIcon(feature) {
   const token = `${feature?.category ?? ''} ${feature?.id ?? ''} ${feature?.label ?? ''}`.toLowerCase();
@@ -286,20 +308,20 @@ export function getFeatureIcon(feature) {
   if (token.includes('entrance') || token.includes('entry') || token.includes('door') || token.includes('foyer')) {
     return DoorOpen;
   }
-  if (token.includes('view') || token.includes('vista') || token.includes('balcony') || token.includes('window')) {
-    return Eye;
-  }
-  if (token.includes('kitchen') || token.includes('dining')) {
-    return Utensils;
+  if (token.includes('living') || token.includes('lounge') || token.includes('hall')) {
+    return Sofa;
   }
   if (token.includes('bed') || token.includes('master')) {
     return BedDouble;
   }
+  if (token.includes('kitchen') || token.includes('dining')) {
+    return Utensils;
+  }
   if (token.includes('bath') || token.includes('powder') || token.includes('wash')) {
     return Bath;
   }
-  if (token.includes('living') || token.includes('lounge') || token.includes('hall')) {
-    return Sofa;
+  if (token.includes('view') || token.includes('vista') || token.includes('balcony') || token.includes('window')) {
+    return Eye;
   }
   if (token.includes('garden') || token.includes('terrace') || token.includes('deck')) {
     return Trees;

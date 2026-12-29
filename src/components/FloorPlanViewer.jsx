@@ -7,6 +7,7 @@ import {
   ImageOff,
   Layers,
   Maximize2,
+  ScanEye,
   X
 } from 'lucide-react';
 import { getApartmentMedia } from '../lib/imageSequences';
@@ -92,7 +93,7 @@ export function FloorPlanViewer({
   isExpanded = false,
   onSetExpanded,
   onFeaturesClick,
-  showApartmentFeatures = false,
+  showApartmentFeatures = true,
   selectedFeatureId = null,
   onSelectFeature,
   onOpenPanorama,
@@ -326,12 +327,12 @@ export function FloorPlanViewer({
 
   const renderSpecsList = (compactMode = false) => (
     <dl
-      className={`grid gap-1.5 rounded-2xl border border-[var(--glass-border)] bg-[rgba(21,22,20,0.52)] px-3 py-2 text-center ${
+      className={`grid rounded-2xl border border-[var(--glass-border)] bg-[rgba(21,22,20,0.52)] px-3 text-center ${
         compactMode
-          ? 'grid-cols-2'
+          ? 'grid-cols-2 gap-1 py-1.5'
           : selectedApartment.powderRooms > 0
-            ? 'grid-cols-4'
-            : 'grid-cols-3'
+            ? 'grid-cols-4 gap-1.5 py-2'
+            : 'grid-cols-3 gap-1.5 py-2'
       }`}
     >
       <div>
@@ -486,36 +487,47 @@ export function FloorPlanViewer({
     </div>
   );
 
-  const renderActionButtons = () => {
-    const featuresTitle = !hasFeatureData
-      ? 'Features unavailable for this apartment type'
+  const renderActionButtons = (stacked = false) => {
+    const exploreInteriorTitle = !hasFeatureData
+      ? 'Interior exploration unavailable for this apartment type'
       : floorPlanViewMode !== '3d'
-        ? 'Switch to 3D View to explore features'
+        ? 'Switch to 3D View to explore interior'
         : isFeaturesActive
-          ? 'Hide apartment features'
-          : 'Show apartment features';
+          ? 'Hide interior panorama buttons'
+          : 'Explore interior panoramas';
 
     return (
-      <div className="flex shrink-0 items-center gap-2">
+      <div
+        className={`grid shrink-0 items-stretch ${
+          stacked
+            ? 'grid-cols-1 gap-1.5'
+            : 'grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2 max-[340px]:grid-cols-1'
+        }`}
+      >
         <button
           type="button"
           disabled={!canToggleFeatures}
           aria-pressed={isFeaturesActive}
-          title={featuresTitle}
+          title={exploreInteriorTitle}
           onClick={() => canToggleFeatures && onFeaturesClick?.(selectedApartment)}
-          className={`!min-h-[40px] shrink-0 rounded-xl border px-3.5 text-xs font-medium transition duration-150 focus-visible:outline-2 focus-visible:outline-[var(--brand-gold)] ${
+          className={`inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-2.5 text-center text-[11px] leading-tight transition duration-150 focus-visible:outline-2 focus-visible:outline-[var(--brand-gold)] sm:px-3 sm:text-xs ${
+            stacked ? '!min-h-[36px] py-1.5' : '!min-h-[42px] py-2'
+          } ${
             isFeaturesActive
               ? 'cursor-pointer border-[var(--brand-gold)] bg-[var(--glass-active)] font-semibold text-[var(--brand-gold)] shadow-sm hover:bg-[rgba(200,164,109,0.22)] active:scale-[0.98]'
-              : 'glass-button border-[var(--glass-border)] text-[var(--brand-ivory)]'
+              : 'glass-button !min-w-0 border-[var(--glass-border)] font-medium text-[var(--brand-ivory)]'
           }`}
         >
-          Features
+          <ScanEye className="h-3.5 w-3.5 shrink-0 text-current sm:h-4 sm:w-4" aria-hidden="true" />
+          <span className="truncate">Explore Interior</span>
         </button>
 
         <button
           type="button"
           onClick={() => onSetInterestFormOpen?.(true)}
-          className="btn-brand-primary inline-flex min-h-[40px] flex-1 cursor-pointer items-center justify-center rounded-xl px-3 text-center text-xs font-semibold tracking-[0.02em]"
+          className={`btn-brand-primary inline-flex w-full cursor-pointer items-center justify-center rounded-xl px-3 text-center text-[11px] font-semibold leading-tight tracking-[0.02em] sm:text-xs ${
+            stacked ? 'min-h-[36px] py-1.5' : 'min-h-[42px] py-2'
+          }`}
         >
           {isSold ? 'Enquire About Similar Apartments' : 'Express Interest'}
         </button>
@@ -795,7 +807,7 @@ export function FloorPlanViewer({
                         {renderViewToggleRow()}
                         {renderSpecsList(true)}
                       </div>
-                      {renderActionButtons()}
+                      {renderActionButtons(true)}
                     </div>
                   </div>
                 </div>
@@ -991,6 +1003,7 @@ export function FloorPlanViewer({
           onToggleFeatures={() => canToggleFeatures && onFeaturesClick?.(selectedApartment)}
           selectedFeatureId={selectedFeatureId}
           onSelectFeature={onSelectFeature}
+          onOpenPanorama={onOpenPanorama}
           onClose={() => onSetExpanded?.(false)}
         />
       )}
@@ -1038,13 +1051,14 @@ function ExpandedLightbox({
                 type="button"
                 aria-pressed={isFeaturesActive}
                 onClick={onToggleFeatures}
-                className={`h-8 cursor-pointer rounded-full border px-3 text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-[var(--brand-gold)] ${
+                className={`inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition focus-visible:outline-2 focus-visible:outline-[var(--brand-gold)] ${
                   isFeaturesActive
                     ? 'border-[var(--brand-gold)] bg-[var(--glass-active)] font-semibold text-[var(--brand-gold)]'
                     : 'border-[var(--glass-border)] bg-[rgba(245,241,231,0.05)] text-[var(--brand-ivory)] hover:border-[var(--brand-gold-border-strong)] hover:bg-[var(--glass-hover)]'
                 }`}
               >
-                Features
+                <ScanEye className="h-3.5 w-3.5 shrink-0 text-current" aria-hidden="true" />
+                <span>Explore Interior</span>
               </button>
             )}
             <button

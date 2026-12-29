@@ -15,15 +15,49 @@ for (const [assetPath, loader] of Object.entries(panoramaAssetLoaders)) {
 }
 
 /**
- * Extensible registry mapping panorama IDs to asset filename stems and defaults.
- * Add bedrooms, kitchens, bathrooms, or balconies for 2BHK / 3BHK / 4BHK here.
+ * Centralized registry mapping panorama IDs to lazy-loaded asset filename stems,
+ * room header labels, and initial camera orientations.
  */
 export const PANORAMA_CONFIG = {
+  '2bhk-living': {
+    id: '2bhk-living',
+    apartmentType: '2BHK',
+    pinId: 'POI_LivingRoom',
+    assetStem: '2BHK_living',
+    roomName: 'Living Room',
+    initialDirection: { yawDeg: 0, pitchDeg: 0, fov: 75 }
+  },
   '3bhk-living': {
     id: '3bhk-living',
+    apartmentType: '3BHK',
+    pinId: 'POI_View',
     assetStem: '3BHK_living',
     roomName: 'Living Room',
     initialDirection: { yawDeg: 0, pitchDeg: 0, fov: 75 }
+  },
+  '4bhk-master': {
+    id: '4bhk-master',
+    apartmentType: '4BHK',
+    pinId: 'POI_MasterBedRoom',
+    assetStem: '4BHK_master',
+    roomName: 'Master Bedroom',
+    initialDirection: { yawDeg: 0, pitchDeg: 0, fov: 75 }
+  }
+};
+
+/**
+ * Centralized lookup mapping apartment types and coordinate JSON feature pin IDs
+ * to their respective panorama configuration IDs.
+ */
+export const APARTMENT_PANORAMA_PINS = {
+  '2BHK': {
+    POI_LivingRoom: '2bhk-living'
+  },
+  '3BHK': {
+    POI_View: '3bhk-living'
+  },
+  '4BHK': {
+    POI_MasterBedRoom: '4bhk-master'
   }
 };
 
@@ -111,4 +145,13 @@ export async function loadPanoramaImage({ src, assetStem }) {
 export function getPanoramaConfig(panoramaId) {
   if (!panoramaId) return null;
   return PANORAMA_CONFIG[panoramaId] ?? null;
+}
+
+/**
+ * Resolve the panorama configuration for a given apartment type and feature pin ID.
+ */
+export function getPanoramaForApartmentPin(apartmentType, pinId) {
+  if (!apartmentType || !pinId) return null;
+  const panoramaId = APARTMENT_PANORAMA_PINS[apartmentType]?.[pinId];
+  return panoramaId ? getPanoramaConfig(panoramaId) : null;
 }

@@ -31,7 +31,7 @@ export function BuildingScrubber({
   isFloorPlanExpanded = false,
   onSetFloorPlanExpanded,
   onFeaturesClick,
-  showApartmentFeatures = false,
+  showApartmentFeatures = true,
   selectedFeatureId = null,
   onSelectFeature,
   onOpenPanorama,
