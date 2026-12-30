@@ -236,6 +236,7 @@ export function ApartmentCarousel({
         <SidebarToggle isOpen={isOpen} onToggle={onToggle} />
 
         <div
+          data-tour={isOpen ? 'apartment-carousel' : undefined}
           className={`flex flex-col items-center transition-opacity duration-200 ${
             isOpen ? 'opacity-100' : 'pointer-events-none opacity-0'
           }`}

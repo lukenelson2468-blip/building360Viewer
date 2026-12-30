@@ -305,7 +305,7 @@ export function ApartmentFeaturePins({
               >
                 <span
                   aria-hidden="true"
-                  className={`relative flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border text-[var(--brand-ivory)] backdrop-blur-[12px] ${
+                  className={`absolute left-0 top-0 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border text-[var(--brand-ivory)] backdrop-blur-[12px] ${
                     isCompact ? 'h-8 w-8' : 'h-9 w-9'
                   } ${
                     isRedIndicator
@@ -363,7 +363,7 @@ export function ApartmentFeaturePins({
                     : `Feature: ${pin.label}`
                 }
                 title={pin.panorama ? `${pin.label} — 360° View` : pin.label}
-                className={`pointer-events-auto relative flex -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border shadow-[0_6px_18px_rgba(0,0,0,0.34)] backdrop-blur-[12px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-[var(--brand-gold)] ${
+                className={`pointer-events-auto absolute left-0 top-0 flex -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border shadow-[0_6px_18px_rgba(0,0,0,0.34)] backdrop-blur-[12px] transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-[var(--brand-gold)] ${
                   isCompact ? 'h-8 w-8' : 'h-9 w-9'
                 } ${
                   isSelected

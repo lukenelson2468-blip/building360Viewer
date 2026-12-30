@@ -3,13 +3,13 @@ export function CompassOverlay({ angle = 0, onResetNorth }) {
   const displayAngle = Math.round(normalized) % 360;
 
   return (
-    <div className="glass-toolbar pointer-events-auto shrink-0">
+    <div className="glass-toolbar pointer-events-auto shrink-0 !p-1 sm:!p-[5px]">
       <button
         type="button"
         onClick={onResetNorth}
         title={`Compass (${displayAngle}°) — Reset North`}
         aria-label={`Compass heading ${displayAngle} degrees, reset North`}
-        className="glass-button group relative h-[44px] w-[44px] p-0"
+        className="glass-button group relative h-[40px] !min-h-[40px] w-[40px] !min-w-[40px] p-0 sm:h-[44px] sm:!min-h-[44px] sm:w-[44px] sm:!min-w-[44px]"
       >
         <span className="text-sm font-semibold tracking-tight text-[var(--brand-ivory)] transition-colors group-hover:text-[var(--brand-gold)]">
           N

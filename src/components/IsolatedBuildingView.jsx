@@ -928,6 +928,7 @@ export function IsolatedBuildingView({
       <div
         aria-label="Residential floor markers"
         aria-hidden={hideOverlays}
+        data-tour="floor-selector"
         className={`pointer-events-none absolute inset-0 z-10 overflow-hidden transition-opacity duration-200 ${
           hideOverlays ? 'opacity-0' : 'opacity-100'
         }`}

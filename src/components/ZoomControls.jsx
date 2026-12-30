@@ -12,6 +12,7 @@ export function ZoomControls({
   onResetZoom,
   disabled = false,
   compact = false,
+  tourId = undefined,
   className = ''
 }) {
   const isAtMin = scale <= MIN_ZOOM + 1e-3;
@@ -33,6 +34,7 @@ export function ZoomControls({
       aria-label="Zoom controls"
       data-no-scrub="true"
       data-no-sheet-drag="true"
+      data-tour={tourId}
       onPointerDown={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
       className={`glass-toolbar pointer-events-auto ${

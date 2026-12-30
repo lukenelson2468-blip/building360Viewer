@@ -9,6 +9,7 @@ import {
   X
 } from 'lucide-react';
 import { loadPanoramaImage } from '../utils/panoramaAssets';
+import { readPanoramaHintSeen, savePanoramaHintSeen } from '../data/guidedTourSteps';
 
 const MIN_FOV = 42;
 const MAX_FOV = 95;
@@ -42,6 +43,7 @@ export function PanoramaViewer({
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
   const [hasInteracted, setHasInteracted] = useState(false);
+  const [showFirstVisitHint] = useState(() => !readPanoramaHintSeen());
   const [isDragging, setIsDragging] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(() =>
     Boolean(document.fullscreenElement || document.webkitFullscreenElement)
@@ -55,6 +57,7 @@ export function PanoramaViewer({
     if (!hasInteractedRef.current) {
       hasInteractedRef.current = true;
       setHasInteracted(true);
+      savePanoramaHintSeen();
     }
   }, []);
 
@@ -608,17 +611,20 @@ export function PanoramaViewer({
         </div>
       </div>
 
-      {/* Temporary "Drag to explore" hint that fades out on first interaction */}
-      {!isLoading && !error && (
+      {/* First-time contextual 360° instruction (warm ivory, non-blocking, fades on first interaction) */}
+      {!isLoading && !error && showFirstVisitHint && (
         <div
+          role="status"
+          aria-live="polite"
           aria-hidden={hasInteracted}
-          className={`pointer-events-none absolute inset-x-0 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-20 flex justify-center px-4 transition-opacity duration-300 ${
-            hasInteracted ? 'opacity-0' : 'opacity-100'
+          data-panorama-hint="true"
+          className={`pointer-events-none absolute inset-x-0 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-20 flex justify-center px-4 transition-[opacity,transform] duration-300 ease-out motion-reduce:transition-none ${
+            hasInteracted ? 'translate-y-1 opacity-0' : 'translate-y-0 opacity-100'
           }`}
         >
-          <div className="glass-surface flex items-center gap-2 rounded-full px-4 py-2 text-xs font-medium text-[var(--brand-ivory)] shadow-[0_10px_28px_rgba(0,0,0,0.45)] sm:text-[13px]">
-            <Move className="h-3.5 w-3.5 animate-pulse text-[var(--brand-gold)]" aria-hidden="true" />
-            <span>Drag to explore</span>
+          <div className="flex max-w-[min(92vw,420px)] items-center gap-2.5 rounded-[16px] border border-[#C8A46D]/60 bg-[#F5F1E7] px-4 py-2.5 text-xs font-medium text-[#151614] shadow-[0_16px_40px_rgba(0,0,0,0.45)] sm:text-[13px]">
+            <Move className="h-4 w-4 shrink-0 text-[#8A6833]" aria-hidden="true" />
+            <span>Drag to look around and explore the interior in 360°.</span>
           </div>
         </div>
       )}

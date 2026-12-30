@@ -102,7 +102,9 @@ export function FloorPlanViewer({
   onChangeSheetSnap,
   sheetMetrics,
   apartmentZoomByType,
-  onApartmentZoomChange
+  onApartmentZoomChange,
+  onApartmentScrub,
+  hideScrubberPrompt = false
 }) {
   // Preserve 3D frame indices across 3D <-> 2D view switches per apartment type
   const frameIndexByTypeRef = useRef(new Map());
@@ -369,6 +371,7 @@ export function FloorPlanViewer({
       <div
         role="tablist"
         aria-label="Floor plan view mode"
+        data-tour="floorplan-view-toggle"
         className="inline-flex rounded-full border border-[var(--glass-border)] bg-[rgba(21,22,20,0.65)] p-0.5"
       >
         <button
@@ -414,7 +417,10 @@ export function FloorPlanViewer({
   );
 
   const renderMediaStage = () => (
-    <div className="relative h-full w-full min-h-[140px] flex-1 overflow-hidden rounded-2xl border border-[var(--glass-border)] bg-[var(--brand-charcoal)]">
+    <div
+      data-tour="apartment-scrubber"
+      className="relative h-full w-full min-h-[140px] flex-1 overflow-hidden rounded-2xl border border-[var(--glass-border)] bg-[var(--brand-charcoal)]"
+    >
       {/* Keep 3D scrubber mounted across 3D <-> 2D toggles so frame state & cache stay instant */}
       {media.has3DSequence && (
         <div
@@ -439,6 +445,8 @@ export function FloorPlanViewer({
             selectedFeatureId={selectedFeatureId}
             onSelectFeature={onSelectFeature}
             onOpenPanorama={onOpenPanorama}
+            onUserScrub={onApartmentScrub}
+            hidePrompt={hideScrubberPrompt}
             alt={`${selectedApartment.type} Unit ${selectedApartment.id} 3D floor plan`}
           />
         </div>
@@ -506,6 +514,7 @@ export function FloorPlanViewer({
       >
         <button
           type="button"
+          data-tour="explore-interior-btn"
           disabled={!canToggleFeatures}
           aria-pressed={isFeaturesActive}
           title={exploreInteriorTitle}
@@ -524,6 +533,7 @@ export function FloorPlanViewer({
 
         <button
           type="button"
+          data-tour="express-interest-btn"
           onClick={() => onSetInterestFormOpen?.(true)}
           className={`btn-brand-primary inline-flex w-full cursor-pointer items-center justify-center rounded-xl px-3 text-center text-[11px] font-semibold leading-tight tracking-[0.02em] sm:text-xs ${
             stacked ? 'min-h-[36px] py-1.5' : 'min-h-[42px] py-2'

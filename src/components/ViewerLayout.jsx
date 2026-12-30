@@ -11,7 +11,15 @@ import { BottomControls } from './BottomControls';
 import { ApartmentCarousel } from './ApartmentCarousel';
 import { ApartmentOnboardingHint } from './ApartmentOnboardingHint';
 import { FullscreenOnboarding } from './FullscreenOnboarding';
+import { GuidedTour } from './GuidedTour';
 import { computeSheetMetrics } from './FloorPlanViewer';
+import {
+  clearGuidedTourStatus,
+  clearPanoramaHintSeen,
+  GUIDED_TOUR_STEPS,
+  readGuidedTourStatus,
+  saveGuidedTourStatus
+} from '../data/guidedTourSteps';
 import { getApartmentMedia } from '../lib/imageSequences';
 import { CATEGORY_CONFIG, LOCATION_PINS_DATASET } from '../lib/locationPins';
 import {
@@ -31,6 +39,8 @@ const LazyPanoramaViewer = lazy(() => import('./PanoramaViewer'));
 
 export function ViewerLayout({ projectId }) {
   const {
+    images: landscapeImages,
+    activeIndex: landscapeActiveIndex,
     normalizedAngle,
     resetToNorth: resetLandscapeNorth,
     hasInteracted,
@@ -70,6 +80,20 @@ export function ViewerLayout({ projectId }) {
   const [isApartmentHintPending, setIsApartmentHintPending] = useState(false);
   const [isApartmentHintSettling, setIsApartmentHintSettling] = useState(false);
   const [showRotateHint, setShowRotateHint] = useState(false);
+  const [tourActive, setTourActive] = useState(false);
+  const [tourStepIndex, setTourStepIndex] = useState(0);
+  const [tourAutoStartEligible, setTourAutoStartEligible] = useState(
+    () => !readGuidedTourStatus()
+  );
+  const tourAutoAdvanceTimerRef = useRef(null);
+  const tourStep0StartIndexRef = useRef(landscapeActiveIndex);
+  const tourStep1StartScaleRef = useRef(1);
+  const tourStep5StartApartmentIdRef = useRef(null);
+  const tourStep7StartModeRef = useRef('3d');
+  const tourStep7Visited2DRef = useRef(false);
+  const tourStep6ScrubbedRef = useRef(false);
+  const landscapeActiveIndexRef = useRef(landscapeActiveIndex);
+  landscapeActiveIndexRef.current = landscapeActiveIndex;
   const [buildingResetTrigger, setBuildingResetTrigger] = useState(0);
   const [buildingAzimuth, setBuildingAzimuth] = useState(0);
   const [pinsVisible, setPinsVisible] = useState(true);
@@ -99,6 +123,86 @@ export function ViewerLayout({ projectId }) {
   enableApartmentsRef.current = enableApartments;
   const landscapeScaleRef = useRef(landscapeZoom.scale);
   landscapeScaleRef.current = landscapeZoom.scale;
+  const tourActiveRef = useRef(tourActive);
+  tourActiveRef.current = tourActive;
+  const tourStepIdRef = useRef(GUIDED_TOUR_STEPS[tourStepIndex]?.id ?? null);
+  tourStepIdRef.current = GUIDED_TOUR_STEPS[tourStepIndex]?.id ?? null;
+
+  const scheduleTourAdvance = useCallback((expectedStepId, nextIndex, delayMs = 0) => {
+    if (tourAutoAdvanceTimerRef.current !== null) {
+      window.clearTimeout(tourAutoAdvanceTimerRef.current);
+      tourAutoAdvanceTimerRef.current = null;
+    }
+
+    const commit = () => {
+      tourAutoAdvanceTimerRef.current = null;
+      if (!tourActiveRef.current || tourStepIdRef.current !== expectedStepId) return;
+      setTourStepIndex(nextIndex);
+    };
+
+    if (delayMs > 0) {
+      tourAutoAdvanceTimerRef.current = window.setTimeout(commit, delayMs);
+    } else {
+      commit();
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (tourAutoAdvanceTimerRef.current !== null) {
+        window.clearTimeout(tourAutoAdvanceTimerRef.current);
+        tourAutoAdvanceTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const handleDismissTour = useCallback(() => {
+    if (tourAutoAdvanceTimerRef.current !== null) {
+      window.clearTimeout(tourAutoAdvanceTimerRef.current);
+      tourAutoAdvanceTimerRef.current = null;
+    }
+    setTourActive(false);
+    setTourAutoStartEligible(false);
+    saveGuidedTourStatus('dismissed');
+    setHasInteracted(true);
+  }, [setHasInteracted]);
+
+  const handleCompleteTour = useCallback(() => {
+    if (tourAutoAdvanceTimerRef.current !== null) {
+      window.clearTimeout(tourAutoAdvanceTimerRef.current);
+      tourAutoAdvanceTimerRef.current = null;
+    }
+    setTourActive(false);
+    setTourAutoStartEligible(false);
+    saveGuidedTourStatus('completed');
+    setHasInteracted(true);
+  }, [setHasInteracted]);
+
+  const handleRestartTour = useCallback(() => {
+    if (tourAutoAdvanceTimerRef.current !== null) {
+      window.clearTimeout(tourAutoAdvanceTimerRef.current);
+      tourAutoAdvanceTimerRef.current = null;
+    }
+    clearGuidedTourStatus();
+    clearPanoramaHintSeen();
+    setTourAutoStartEligible(false);
+    setShowOnboarding(false);
+    setIsFullscreenOnboardingResolved(true);
+    setShowApartmentHint(false);
+    setIsInterestFormOpen(false);
+    setIsFloorPlanExpanded(false);
+    setActivePanorama(null);
+    setSelectedPinId(null);
+    setIsCarouselOpen(false);
+    if (enableLandscape) {
+      setViewMode('landscape');
+    }
+    tourStep0StartIndexRef.current = landscapeActiveIndex;
+    tourStep1StartScaleRef.current = landscapeScaleRef.current;
+    tourStep6ScrubbedRef.current = false;
+    setTourStepIndex(0);
+    setTourActive(true);
+  }, [enableLandscape, landscapeActiveIndex]);
 
   // Initialize building selection and viewer mode when project loads or changes
   useEffect(() => {
@@ -313,8 +417,11 @@ export function ViewerLayout({ projectId }) {
       } else {
         setShowApartmentFeatures(true);
       }
+      if (tourActiveRef.current && tourStepIdRef.current === 'explore-interior') {
+        scheduleTourAdvance('explore-interior', 9, 240);
+      }
     },
-    [showApartmentFeatures]
+    [showApartmentFeatures, scheduleTourAdvance]
   );
 
   // Enable Explore Interior by default when opening an apartment floor plan or switching
@@ -346,11 +453,28 @@ export function ViewerLayout({ projectId }) {
     }
   }, [selectedApartmentId, floorPlanViewMode]);
 
-  const handleOpenPanorama = useCallback((panoramaConfig) => {
-    if (!panoramaConfig) return;
-    setSelectedFeatureId(null);
-    setActivePanorama(panoramaConfig);
-  }, []);
+  const handleOpenPanorama = useCallback(
+    (panoramaConfig) => {
+      if (!panoramaConfig) return;
+      setSelectedFeatureId(null);
+      setActivePanorama(panoramaConfig);
+      if (tourActiveRef.current && tourStepIdRef.current === 'explore-interior') {
+        scheduleTourAdvance('explore-interior', 9, 0);
+      }
+    },
+    [scheduleTourAdvance]
+  );
+
+  const handleApartmentScrub = useCallback(() => {
+    if (
+      tourActiveRef.current &&
+      tourStepIdRef.current === 'apartment-scrubber' &&
+      !tourStep6ScrubbedRef.current
+    ) {
+      tourStep6ScrubbedRef.current = true;
+      scheduleTourAdvance('apartment-scrubber', 7, 360);
+    }
+  }, [scheduleTourAdvance]);
 
   const handleClosePanorama = useCallback(() => {
     setActivePanorama(null);
@@ -486,16 +610,22 @@ export function ViewerLayout({ projectId }) {
   const handleTogglePins = useCallback(() => {
     dismissDragPrompt();
     setPinsVisible((prev) => !prev);
-  }, [dismissDragPrompt]);
+    if (tourActiveRef.current && tourStepIdRef.current === 'location-pins') {
+      scheduleTourAdvance('location-pins', 3, 240);
+    }
+  }, [dismissDragPrompt, scheduleTourAdvance]);
 
   const handleSelectPin = useCallback(
     (pinId) => {
       if (pinId) {
         dismissDragPrompt();
+        if (tourActiveRef.current && tourStepIdRef.current === 'location-pins') {
+          scheduleTourAdvance('location-pins', 3, 280);
+        }
       }
       setSelectedPinId(pinId);
     },
-    [dismissDragPrompt]
+    [dismissDragPrompt, scheduleTourAdvance]
   );
 
   const handleTogglePinCategory = useCallback(
@@ -687,6 +817,8 @@ export function ViewerLayout({ projectId }) {
   }, []);
 
   const scheduleApartmentHint = useCallback(() => {
+    // Consolidated into Guided Tour Step 4 ("Find your ideal apartment") for first-time visitors
+    if (tourActiveRef.current || !readGuidedTourStatus()) return;
     if (!enableApartmentsRef.current || isCarouselOpenRef.current) return;
 
     let alreadyShown = false;
@@ -807,6 +939,16 @@ export function ViewerLayout({ projectId }) {
 
     setIsFullscreenOnboardingResolved(false);
     const timerId = setTimeout(() => {
+      let dismissedNow = false;
+      try {
+        dismissedNow = sessionStorage.getItem(ONBOARDING_DISMISSED_KEY) === '1';
+      } catch {
+        dismissedNow = false;
+      }
+      if (dismissedNow || document.fullscreenElement || document.webkitFullscreenElement) {
+        setIsFullscreenOnboardingResolved(true);
+        return;
+      }
       setShowOnboarding(true);
     }, 1500);
 
@@ -922,6 +1064,275 @@ export function ViewerLayout({ projectId }) {
     scheduleMeasure
   ]);
 
+  // Start guided tour automatically for first-time visitors only after fullscreen onboarding resolves
+  useEffect(() => {
+    if (!project || !tourAutoStartEligible || showOnboarding || !isFullscreenOnboardingResolved) {
+      return undefined;
+    }
+
+    const timerId = window.setTimeout(() => {
+      if (showOnboardingRef.current || readGuidedTourStatus()) {
+        setTourAutoStartEligible(false);
+        return;
+      }
+      tourStep0StartIndexRef.current = landscapeActiveIndexRef.current;
+      tourStep1StartScaleRef.current = landscapeScaleRef.current;
+      setTourAutoStartEligible(false);
+      setTourStepIndex(0);
+      setTourActive(true);
+    }, 420);
+
+    return () => window.clearTimeout(timerId);
+  }, [project, tourAutoStartEligible, showOnboarding, isFullscreenOnboardingResolved]);
+
+  // Reset step-entry baselines whenever the active tour step changes
+  const currentTourStepId = GUIDED_TOUR_STEPS[tourStepIndex]?.id ?? null;
+  useEffect(() => {
+    if (!tourActive) return;
+    if (currentTourStepId === 'explore-property') {
+      tourStep0StartIndexRef.current = landscapeActiveIndexRef.current;
+    } else if (currentTourStepId === 'zoom-controls') {
+      tourStep1StartScaleRef.current = landscapeScaleRef.current;
+    } else if (currentTourStepId === 'floor-selector') {
+      tourStep5StartApartmentIdRef.current = activeFloorApartment?.id ?? null;
+    } else if (currentTourStepId === 'apartment-scrubber') {
+      tourStep6ScrubbedRef.current = false;
+    } else if (currentTourStepId === 'view-toggle') {
+      tourStep7StartModeRef.current = floorPlanViewMode;
+      tourStep7Visited2DRef.current = floorPlanViewMode === '2d';
+    }
+  }, [tourActive, currentTourStepId]);
+
+  // Auto-advance Step 1 when the user drags/scrubs the landscape scene
+  useEffect(() => {
+    if (!tourActive || currentTourStepId !== 'explore-property') return;
+    const total = landscapeImages.length;
+    if (total <= 1 || landscapeActiveIndex < 0) return;
+    const startIdx = tourStep0StartIndexRef.current;
+    const rawDiff = Math.abs(landscapeActiveIndex - startIdx);
+    const circularDiff = Math.min(rawDiff, total - rawDiff);
+    if (circularDiff >= 2) {
+      scheduleTourAdvance('explore-property', 1, 350);
+    }
+  }, [tourActive, currentTourStepId, landscapeActiveIndex, landscapeImages.length, scheduleTourAdvance]);
+
+  // Auto-advance Step 2 when the user zooms in (or adjusts zoom) on the landscape view
+  useEffect(() => {
+    if (!tourActive || currentTourStepId !== 'zoom-controls') return;
+    if (Math.abs(landscapeZoom.scale - tourStep1StartScaleRef.current) > 0.04) {
+      scheduleTourAdvance('zoom-controls', 2, 350);
+    }
+  }, [tourActive, currentTourStepId, landscapeZoom.scale, scheduleTourAdvance]);
+
+  // If the user opens the Apartments carousel during Steps 1–4, advance smoothly to Step 5
+  useEffect(() => {
+    if (!tourActive || tourStepIndex > 3 || !isCarouselOpen) return;
+    scheduleTourAdvance(currentTourStepId, 4, 220);
+  }, [tourActive, tourStepIndex, currentTourStepId, isCarouselOpen, scheduleTourAdvance]);
+
+  // If the user enters Building Isolate (via selecting an apartment or clicking Building)
+  // during Steps 1–5, advance smoothly to Step 6 (or Step 7 if an apartment is already open)
+  useEffect(() => {
+    if (!tourActive || tourStepIndex > 4) return;
+    if (viewMode === 'building' && !isCarouselOpen) {
+      const nextIdx = activeFloorApartment ? 6 : 5;
+      scheduleTourAdvance(currentTourStepId, nextIdx, 220);
+    }
+  }, [
+    tourActive,
+    tourStepIndex,
+    currentTourStepId,
+    viewMode,
+    isCarouselOpen,
+    activeFloorApartment,
+    scheduleTourAdvance
+  ]);
+
+  // Auto-advance Step 6 -> Step 7 only when the user picks a new floor & apartment
+  useEffect(() => {
+    if (!tourActive || currentTourStepId !== 'floor-selector') return;
+    if (
+      viewMode === 'building' &&
+      activeFloorApartment &&
+      activeFloorApartment.id !== tourStep5StartApartmentIdRef.current
+    ) {
+      scheduleTourAdvance('floor-selector', 6, 260);
+    }
+  }, [tourActive, currentTourStepId, viewMode, activeFloorApartment, scheduleTourAdvance]);
+
+  // If the user switches to 2D Plan during Step 7, advance smoothly to Step 8 (view-toggle)
+  useEffect(() => {
+    if (!tourActive || currentTourStepId !== 'apartment-scrubber') return;
+    if (viewMode === 'building' && activeFloorApartment && floorPlanViewMode === '2d') {
+      scheduleTourAdvance('apartment-scrubber', 7, 220);
+    }
+  }, [
+    tourActive,
+    currentTourStepId,
+    viewMode,
+    activeFloorApartment,
+    floorPlanViewMode,
+    scheduleTourAdvance
+  ]);
+
+  // Auto-advance Step 8 -> Step 9 once the user explores 2D/3D and returns to 3D View
+  // (keeps 2D Plan unobstructed while viewing it, and guarantees Explore Interior is active on Step 9)
+  useEffect(() => {
+    if (!tourActive || currentTourStepId !== 'view-toggle') return;
+    if (floorPlanViewMode === '2d') {
+      tourStep7Visited2DRef.current = true;
+      return;
+    }
+    if (
+      floorPlanViewMode === '3d' &&
+      (tourStep7Visited2DRef.current || tourStep7StartModeRef.current === '2d')
+    ) {
+      scheduleTourAdvance('view-toggle', 8, 280);
+    }
+  }, [tourActive, currentTourStepId, floorPlanViewMode, scheduleTourAdvance]);
+
+  // Auto-complete Step 10 when the user opens the Express Interest enquiry form
+  useEffect(() => {
+    if (!tourActive || currentTourStepId !== 'express-interest') return;
+    if (isInterestFormOpen) {
+      handleCompleteTour();
+    }
+  }, [tourActive, currentTourStepId, isInterestFormOpen, handleCompleteTour]);
+
+  const handleTourNext = useCallback(() => {
+    if (tourAutoAdvanceTimerRef.current !== null) {
+      window.clearTimeout(tourAutoAdvanceTimerRef.current);
+      tourAutoAdvanceTimerRef.current = null;
+    }
+
+    const step = GUIDED_TOUR_STEPS[tourStepIndex];
+    if (!step) return;
+
+    if (tourStepIndex >= GUIDED_TOUR_STEPS.length - 1) {
+      handleCompleteTour();
+      return;
+    }
+
+    // Never forcibly open the Apartments carousel, jump to Building Isolate, or select a floor/unit.
+    // Stepping past Steps 4, 5, or 6 queues the next step silently until the user enters that view.
+    if (step.id === 'view-toggle' && floorPlanViewMode !== '3d') {
+      setFloorPlanViewMode('3d');
+    } else if (step.id === 'floor-selector' && activeFloorApartment && floorPlanViewMode !== '3d') {
+      setFloorPlanViewMode('3d');
+    }
+
+    setTourStepIndex((prev) => Math.min(GUIDED_TOUR_STEPS.length - 1, prev + 1));
+  }, [tourStepIndex, handleCompleteTour, floorPlanViewMode, activeFloorApartment]);
+
+  const handleTourBack = useCallback(() => {
+    if (tourAutoAdvanceTimerRef.current !== null) {
+      window.clearTimeout(tourAutoAdvanceTimerRef.current);
+      tourAutoAdvanceTimerRef.current = null;
+    }
+    if (tourStepIndex <= 0) return;
+
+    const prevIndex = tourStepIndex - 1;
+    const prevStep = GUIDED_TOUR_STEPS[prevIndex];
+
+    if (prevStep?.id === 'apartment-carousel' && enableApartments) {
+      setIsCarouselOpen(true);
+    } else if (prevStep?.id === 'apartments-nav') {
+      setIsCarouselOpen(false);
+    } else if (
+      (prevStep?.id === 'location-pins' ||
+        prevStep?.id === 'zoom-controls' ||
+        prevStep?.id === 'explore-property') &&
+      enableLandscape
+    ) {
+      setIsCarouselOpen(false);
+      setViewMode('landscape');
+    } else if (prevStep?.id === 'floor-selector' && sheetMetrics.isBottomSheet && sheetSnap === 'full') {
+      setSheetSnap(sheetMetrics.canUseHalf ? 'half' : 'collapsed');
+    } else if (
+      (prevStep?.id === 'apartment-scrubber' || prevStep?.id === 'explore-interior') &&
+      floorPlanViewMode !== '3d'
+    ) {
+      setFloorPlanViewMode('3d');
+    }
+
+    setTourStepIndex(prevIndex);
+  }, [
+    tourStepIndex,
+    enableApartments,
+    enableLandscape,
+    sheetMetrics.isBottomSheet,
+    sheetMetrics.canUseHalf,
+    sheetSnap,
+    floorPlanViewMode
+  ]);
+
+  const isCurrentTourStepAvailable = useMemo(() => {
+    if (
+      !tourActive ||
+      showOnboarding ||
+      Boolean(activePanorama) ||
+      isInterestFormOpen ||
+      isFloorPlanExpanded
+    ) {
+      return false;
+    }
+
+    switch (currentTourStepId) {
+      case 'explore-property':
+      case 'zoom-controls':
+      case 'location-pins':
+        return enableLandscape && viewMode === 'landscape' && !isCarouselOpen;
+      case 'apartments-nav':
+        return enableApartments && !isCarouselOpen;
+      case 'apartment-carousel':
+        return enableApartments && isCarouselOpen;
+      case 'floor-selector':
+        return (
+          enableBuilding &&
+          viewMode === 'building' &&
+          !isCarouselOpen &&
+          !(selectedFloor !== null && !activeFloorApartment) &&
+          !(sheetMetrics.isBottomSheet && sheetSnap === 'full')
+        );
+      case 'apartment-scrubber':
+      case 'explore-interior':
+        return (
+          viewMode === 'building' &&
+          !isCarouselOpen &&
+          Boolean(activeFloorApartment) &&
+          floorPlanViewMode === '3d' &&
+          !(sheetMetrics.isBottomSheet && sheetSnap === 'collapsed')
+        );
+      case 'view-toggle':
+      case 'express-interest':
+        return (
+          viewMode === 'building' &&
+          !isCarouselOpen &&
+          Boolean(activeFloorApartment) &&
+          !(sheetMetrics.isBottomSheet && sheetSnap === 'collapsed')
+        );
+      default:
+        return false;
+    }
+  }, [
+    tourActive,
+    showOnboarding,
+    activePanorama,
+    isInterestFormOpen,
+    isFloorPlanExpanded,
+    currentTourStepId,
+    enableLandscape,
+    enableApartments,
+    enableBuilding,
+    viewMode,
+    isCarouselOpen,
+    selectedFloor,
+    sheetMetrics.isBottomSheet,
+    sheetSnap,
+    activeFloorApartment,
+    floorPlanViewMode
+  ]);
+
   if (projectLoading) {
     return (
       <div className="flex h-dvh w-dvw items-center justify-center bg-[var(--brand-charcoal)] text-[var(--brand-ivory)]">
@@ -965,12 +1376,15 @@ export function ViewerLayout({ projectId }) {
     viewMode === 'building' && sheetMetrics.isBottomSheet && !isSheetFull
       ? (sheetSnap === 'half' ? sheetMetrics.halfPx : sheetMetrics.collapsedPx) + 8
       : null;
+
   const isDragPromptActive =
     enable360 &&
     viewMode === 'landscape' &&
     !hasInteracted &&
     isFullscreenOnboardingResolved &&
     !showOnboarding &&
+    !tourActive &&
+    !tourAutoStartEligible &&
     !showApartmentHint &&
     !isApartmentHintPending &&
     !isApartmentHintSettling &&
@@ -987,21 +1401,21 @@ export function ViewerLayout({ projectId }) {
         activeFloorApartment?.id ?? (isCsvBuilding ? selectedApartmentType : selectedApartmentId) ?? ''
       }
       data-selected-floor={selectedFloor ?? ''}
-      className={`flex h-dvh w-dvw overflow-hidden bg-[var(--brand-charcoal)] ${
+      className={`flex h-dvh w-dvw overflow-clip bg-[var(--brand-charcoal)] ${
         isFullscreen
           ? 'p-0'
           : 'p-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] sm:p-3'
       }`}
     >
       <div
-        className={`relative flex h-full w-full overflow-hidden bg-[var(--brand-charcoal)] shadow-[0_8px_36px_rgba(0,0,0,0.45)] ${
+        className={`relative flex h-full w-full overflow-clip bg-[var(--brand-charcoal)] shadow-[0_8px_36px_rgba(0,0,0,0.45)] ${
           isFullscreen ? 'rounded-none border-0' : 'rounded-2xl border border-[var(--glass-border)]'
         }`}
       >
         {/* Main 3D / Scrubbable Viewer Region */}
         <div
           ref={viewerRef}
-          className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden"
+          className="relative flex h-full min-w-0 flex-1 flex-col overflow-clip"
         >
           {isCompactHeight ? (
             <>
@@ -1046,14 +1460,15 @@ export function ViewerLayout({ projectId }) {
                     onToggleCategory={handleTogglePinCategory}
                     onResetCategories={handleResetPinCategories}
                     apartmentsButtonRef={apartmentsButtonRef}
-                    highlightApartments={showApartmentHint && !showOnboarding}
+                    highlightApartments={showApartmentHint && !showOnboarding && !tourActive}
+                    onRestartTour={handleRestartTour}
                   />
                 </div>
               )}
             </>
           ) : (
-            <div className="pointer-events-none absolute inset-x-3 top-[max(0.75rem,env(safe-area-inset-top))] z-30 flex flex-col items-center gap-2 sm:inset-x-4 sm:top-4">
-              <div className="flex w-full items-center justify-between gap-2">
+            <div className="pointer-events-none absolute inset-x-2 top-[max(0.75rem,env(safe-area-inset-top))] z-30 flex flex-col items-center gap-2 sm:inset-x-4 sm:top-4">
+              <div className="flex w-full items-center justify-between gap-1.5 sm:gap-2">
                 <div className="hidden min-w-0 items-center md:flex lg:min-w-[140px]">
                   <BrandingBadge branding={project.branding} projectName={project.name} />
                 </div>
@@ -1074,7 +1489,8 @@ export function ViewerLayout({ projectId }) {
                   onToggleCategory={handleTogglePinCategory}
                   onResetCategories={handleResetPinCategories}
                   apartmentsButtonRef={apartmentsButtonRef}
-                  highlightApartments={showApartmentHint && !showOnboarding}
+                  highlightApartments={showApartmentHint && !showOnboarding && !tourActive}
+                  onRestartTour={handleRestartTour}
                 />
 
                 <div className="flex shrink-0 items-center justify-end lg:min-w-[140px]">
@@ -1143,6 +1559,8 @@ export function ViewerLayout({ projectId }) {
             apartmentZoomByType={apartmentZoomByType}
             onApartmentZoomChange={handleApartmentZoomChange}
             showDragPrompt={isDragPromptActive}
+            onApartmentScrub={handleApartmentScrub}
+            hideScrubberPrompt={tourActive && isCurrentTourStepAvailable}
           />
 
           {enableApartments && (
@@ -1164,10 +1582,23 @@ export function ViewerLayout({ projectId }) {
           />
 
           <ApartmentOnboardingHint
-            visible={showApartmentHint && enableApartments && !showOnboarding}
+            visible={showApartmentHint && enableApartments && !showOnboarding && !tourActive}
             targetRef={apartmentsButtonRef}
             containerRef={viewerRef}
             isCompactLandscape={isCompactHeight}
+          />
+
+          <GuidedTour
+            active={tourActive}
+            steps={GUIDED_TOUR_STEPS}
+            currentStepIndex={tourStepIndex}
+            stepAvailable={isCurrentTourStepAvailable}
+            containerRef={viewerRef}
+            isCompactLandscape={isCompactHeight}
+            onNext={handleTourNext}
+            onBack={handleTourBack}
+            onSkip={handleDismissTour}
+            onClose={handleDismissTour}
           />
 
           <BottomControls

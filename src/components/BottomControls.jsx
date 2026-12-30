@@ -131,6 +131,7 @@ export function BottomControls({
             onResetZoom={onResetZoom}
             disabled={showOnboarding || hidden}
             compact={compactHeight}
+            tourId="zoom-controls"
             className={`${hidden ? '!pointer-events-none' : ''} ${
               showOnboarding ? 'opacity-30 blur-[1px]' : ''
             }`}

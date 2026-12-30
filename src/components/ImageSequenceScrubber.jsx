@@ -29,7 +29,9 @@ export function ImageSequenceScrubber({
   showFeatures = false,
   selectedFeatureId = null,
   onSelectFeature,
-  onOpenPanorama
+  onOpenPanorama,
+  onUserScrub,
+  hidePrompt = false
 }) {
   const [angleDeg, setAngleDeg] = useState(() => {
     if (!frames.length) return 0;
@@ -299,8 +301,11 @@ export function ImageSequenceScrubber({
       if (selectedFeatureId) {
         onSelectFeature?.(null);
       }
-      if (!hasInteracted && Math.abs(deltaX) >= 2) {
-        setHasInteracted(true);
+      if (Math.abs(deltaX) >= 2) {
+        if (!hasInteracted) {
+          setHasInteracted(true);
+        }
+        onUserScrub?.();
       }
       const deltaDegrees = (-deltaX / sensitivityPxPerTurn) * 360;
       setAngleDeg((prev) => prev + deltaDegrees);
@@ -466,7 +471,7 @@ export function ImageSequenceScrubber({
       )}
 
       {/* Drag-to-rotate instruction */}
-      {!disabled && frameCount > 1 && !hasInteracted && preloadStats.isAnchorReady && (
+      {!hidePrompt && !disabled && frameCount > 1 && !hasInteracted && preloadStats.isAnchorReady && (
         <div className="pointer-events-none absolute inset-x-0 bottom-3 z-10 flex justify-center px-3">
           <div className="glass-surface flex items-center gap-2 rounded-full px-3.5 py-1.5 text-[11px] font-medium text-[var(--brand-ivory)] shadow-lg sm:text-xs">
             <MoveHorizontal className="h-3.5 w-3.5 animate-pulse text-[var(--brand-gold)]" aria-hidden="true" />

@@ -57,7 +57,9 @@ export function BuildingScrubber({
   landscapeZoomActionsRef,
   apartmentZoomByType,
   onApartmentZoomChange,
-  showDragPrompt = false
+  showDragPrompt = false,
+  onApartmentScrub,
+  hideScrubberPrompt = false
 }) {
   const {
     images,
@@ -355,11 +357,11 @@ export function BuildingScrubber({
   const hideBuildingOverlays = isBottomSheetLayout && sheetSnap === 'full';
 
   return (
-    <div className="relative flex h-full w-full flex-1 overflow-hidden">
+    <div className="relative flex h-full w-full flex-1 overflow-clip">
       {hasActivatedBuilding && (
         <main
           aria-hidden={!isBuildingMode}
-          className={`relative h-full w-full flex-1 overflow-hidden bg-black ${
+          className={`relative h-full w-full flex-1 overflow-clip bg-black ${
             isBuildingMode
               ? isBottomSheetLayout
                 ? 'flex flex-col'
@@ -373,7 +375,7 @@ export function BuildingScrubber({
                 ? { paddingBottom: `${settledReserveBottomPx}px` }
                 : undefined
             }
-            className={`relative min-h-0 flex-1 overflow-hidden ${
+            className={`relative min-h-0 flex-1 overflow-clip ${
               isBottomSheetLayout && isCompactLandscape ? 'pl-[52px]' : ''
             }`}
           >
@@ -417,6 +419,8 @@ export function BuildingScrubber({
             sheetMetrics={sheetMetrics}
             apartmentZoomByType={apartmentZoomByType}
             onApartmentZoomChange={onApartmentZoomChange}
+            onApartmentScrub={onApartmentScrub}
+            hideScrubberPrompt={hideScrubberPrompt}
           />
         </main>
       )}
@@ -443,12 +447,13 @@ export function BuildingScrubber({
         ) : (
           <main
             ref={mainRef}
+            data-tour="landscape-scrubber"
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={endDrag}
             onPointerCancel={endDrag}
             aria-label="Interactive building angle scrubber"
-            className={`relative flex h-full w-full flex-1 touch-none select-none items-center justify-center overflow-hidden bg-[var(--brand-charcoal)] ${
+            className={`relative flex h-full w-full flex-1 touch-none select-none items-center justify-center overflow-clip bg-[var(--brand-charcoal)] ${
               !enable360
                 ? 'cursor-default'
                 : isDragging
