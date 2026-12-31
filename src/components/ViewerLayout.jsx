@@ -80,6 +80,9 @@ export function ViewerLayout({ projectId }) {
   const [isApartmentHintPending, setIsApartmentHintPending] = useState(false);
   const [isApartmentHintSettling, setIsApartmentHintSettling] = useState(false);
   const [showRotateHint, setShowRotateHint] = useState(false);
+  const [isLandscapeReady, setIsLandscapeReady] = useState(
+    () => landscapeImages.length === 0
+  );
   const [tourActive, setTourActive] = useState(false);
   const [tourStepIndex, setTourStepIndex] = useState(0);
   const [tourAutoStartEligible, setTourAutoStartEligible] = useState(
@@ -89,6 +92,7 @@ export function ViewerLayout({ projectId }) {
   const tourStep0StartIndexRef = useRef(landscapeActiveIndex);
   const tourStep1StartScaleRef = useRef(1);
   const tourStep5StartApartmentIdRef = useRef(null);
+  const tourSuppressBuildingAutoAdvanceRef = useRef(false);
   const tourStep7StartModeRef = useRef('3d');
   const tourStep7Visited2DRef = useRef(false);
   const tourStep6ScrubbedRef = useRef(false);
@@ -115,6 +119,8 @@ export function ViewerLayout({ projectId }) {
 
   const showOnboardingRef = useRef(showOnboarding);
   showOnboardingRef.current = showOnboarding;
+  const showRotateHintRef = useRef(showRotateHint);
+  showRotateHintRef.current = showRotateHint;
   const showApartmentHintRef = useRef(showApartmentHint);
   showApartmentHintRef.current = showApartmentHint;
   const isCarouselOpenRef = useRef(isCarouselOpen);
@@ -187,6 +193,7 @@ export function ViewerLayout({ projectId }) {
     clearPanoramaHintSeen();
     setTourAutoStartEligible(false);
     setShowOnboarding(false);
+    setShowRotateHint(false);
     setIsFullscreenOnboardingResolved(true);
     setShowApartmentHint(false);
     setIsInterestFormOpen(false);
@@ -199,6 +206,7 @@ export function ViewerLayout({ projectId }) {
     }
     tourStep0StartIndexRef.current = landscapeActiveIndex;
     tourStep1StartScaleRef.current = landscapeScaleRef.current;
+    tourSuppressBuildingAutoAdvanceRef.current = false;
     tourStep6ScrubbedRef.current = false;
     setTourStepIndex(0);
     setTourActive(true);
@@ -348,6 +356,7 @@ export function ViewerLayout({ projectId }) {
         }
 
         if (enableBuilding) {
+          tourSuppressBuildingAutoAdvanceRef.current = false;
           setViewMode('building');
         }
         setIsCarouselOpen(false);
@@ -597,6 +606,9 @@ export function ViewerLayout({ projectId }) {
   const handleSelectMode = useCallback(
     (nextMode) => {
       dismissDragPrompt();
+      if (nextMode === 'building') {
+        tourSuppressBuildingAutoAdvanceRef.current = false;
+      }
       setViewMode(nextMode);
     },
     [dismissDragPrompt]
@@ -938,6 +950,10 @@ export function ViewerLayout({ projectId }) {
     }
 
     setIsFullscreenOnboardingResolved(false);
+    if (!isLandscapeReady) {
+      return undefined;
+    }
+
     const timerId = setTimeout(() => {
       let dismissedNow = false;
       try {
@@ -953,11 +969,12 @@ export function ViewerLayout({ projectId }) {
     }, 1500);
 
     return () => clearTimeout(timerId);
-  }, [project, enableFullscreen]);
+  }, [project, enableFullscreen, isLandscapeReady]);
 
   const dismissOnboarding = useCallback(() => {
     const wasOpen = showOnboardingRef.current;
     setShowOnboarding(false);
+    setShowRotateHint(false);
     setIsFullscreenOnboardingResolved(true);
     try {
       sessionStorage.setItem(ONBOARDING_DISMISSED_KEY, '1');
@@ -1064,26 +1081,58 @@ export function ViewerLayout({ projectId }) {
     scheduleMeasure
   ]);
 
-  // Start guided tour automatically for first-time visitors only after fullscreen onboarding resolves
+  const handleLandscapeReady = useCallback(() => {
+    setIsLandscapeReady(true);
+  }, []);
+
+  // Ensure landscape readiness settles when landscape mode is disabled, inactive, or has no frames
   useEffect(() => {
-    if (!project || !tourAutoStartEligible || showOnboarding || !isFullscreenOnboardingResolved) {
+    if (!project) return undefined;
+    if (!enableLandscape || viewMode !== 'landscape' || landscapeImages.length === 0) {
+      setIsLandscapeReady(true);
+      return undefined;
+    }
+    return undefined;
+  }, [project, enableLandscape, viewMode, landscapeImages.length]);
+
+  // Start guided tour automatically in a fresh tab session only after landscape loading,
+  // orientation/rotate prompts, and the fullscreen prompt have resolved.
+  useEffect(() => {
+    if (
+      !project ||
+      !tourAutoStartEligible ||
+      !isLandscapeReady ||
+      showOnboarding ||
+      showRotateHint ||
+      !isFullscreenOnboardingResolved
+    ) {
       return undefined;
     }
 
     const timerId = window.setTimeout(() => {
-      if (showOnboardingRef.current || readGuidedTourStatus()) {
-        setTourAutoStartEligible(false);
+      if (showOnboardingRef.current || showRotateHintRef.current || readGuidedTourStatus()) {
+        if (readGuidedTourStatus()) {
+          setTourAutoStartEligible(false);
+        }
         return;
       }
       tourStep0StartIndexRef.current = landscapeActiveIndexRef.current;
       tourStep1StartScaleRef.current = landscapeScaleRef.current;
+      tourSuppressBuildingAutoAdvanceRef.current = false;
       setTourAutoStartEligible(false);
       setTourStepIndex(0);
       setTourActive(true);
     }, 420);
 
     return () => window.clearTimeout(timerId);
-  }, [project, tourAutoStartEligible, showOnboarding, isFullscreenOnboardingResolved]);
+  }, [
+    project,
+    tourAutoStartEligible,
+    isLandscapeReady,
+    showOnboarding,
+    showRotateHint,
+    isFullscreenOnboardingResolved
+  ]);
 
   // Reset step-entry baselines whenever the active tour step changes
   const currentTourStepId = GUIDED_TOUR_STEPS[tourStepIndex]?.id ?? null;
@@ -1131,10 +1180,15 @@ export function ViewerLayout({ projectId }) {
   }, [tourActive, tourStepIndex, currentTourStepId, isCarouselOpen, scheduleTourAdvance]);
 
   // If the user enters Building Isolate (via selecting an apartment or clicking Building)
-  // during Steps 1–5, advance smoothly to Step 6 (or Step 7 if an apartment is already open)
+  // during Steps 1–5, advance smoothly to Step 6 (or Step 7 if an apartment is already open).
+  // Skip auto-advance when the user deliberately stepped Back from Step 5 -> Step 4 while in Building view.
   useEffect(() => {
-    if (!tourActive || tourStepIndex > 4) return;
-    if (viewMode === 'building' && !isCarouselOpen) {
+    if (viewMode !== 'building') {
+      tourSuppressBuildingAutoAdvanceRef.current = false;
+      return;
+    }
+    if (!tourActive || tourStepIndex > 4 || tourSuppressBuildingAutoAdvanceRef.current) return;
+    if (!isCarouselOpen) {
       const nextIdx = activeFloorApartment ? 6 : 5;
       scheduleTourAdvance(currentTourStepId, nextIdx, 220);
     }
@@ -1237,6 +1291,9 @@ export function ViewerLayout({ projectId }) {
     if (prevStep?.id === 'apartment-carousel' && enableApartments) {
       setIsCarouselOpen(true);
     } else if (prevStep?.id === 'apartments-nav') {
+      if (viewMode === 'building') {
+        tourSuppressBuildingAutoAdvanceRef.current = true;
+      }
       setIsCarouselOpen(false);
     } else if (
       (prevStep?.id === 'location-pins' ||
@@ -1244,6 +1301,7 @@ export function ViewerLayout({ projectId }) {
         prevStep?.id === 'explore-property') &&
       enableLandscape
     ) {
+      tourSuppressBuildingAutoAdvanceRef.current = false;
       setIsCarouselOpen(false);
       setViewMode('landscape');
     } else if (prevStep?.id === 'floor-selector' && sheetMetrics.isBottomSheet && sheetSnap === 'full') {
@@ -1258,6 +1316,7 @@ export function ViewerLayout({ projectId }) {
     setTourStepIndex(prevIndex);
   }, [
     tourStepIndex,
+    viewMode,
     enableApartments,
     enableLandscape,
     sheetMetrics.isBottomSheet,
@@ -1270,6 +1329,7 @@ export function ViewerLayout({ projectId }) {
     if (
       !tourActive ||
       showOnboarding ||
+      showRotateHint ||
       Boolean(activePanorama) ||
       isInterestFormOpen ||
       isFloorPlanExpanded
@@ -1317,6 +1377,7 @@ export function ViewerLayout({ projectId }) {
   }, [
     tourActive,
     showOnboarding,
+    showRotateHint,
     activePanorama,
     isInterestFormOpen,
     isFloorPlanExpanded,
@@ -1561,6 +1622,7 @@ export function ViewerLayout({ projectId }) {
             showDragPrompt={isDragPromptActive}
             onApartmentScrub={handleApartmentScrub}
             hideScrubberPrompt={tourActive && isCurrentTourStepAvailable}
+            onLandscapeReady={handleLandscapeReady}
           />
 
           {enableApartments && (

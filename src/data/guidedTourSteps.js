@@ -12,8 +12,8 @@ import {
 } from 'lucide-react';
 
 /**
- * Versioned storage keys so future guided tour updates can cleanly re-introduce
- * onboarding without colliding with legacy dismissals.
+ * Versioned sessionStorage keys so the guided tour appears in every fresh browser tab
+ * while staying dismissed/completed across reloads within the same tab session.
  */
 export const GUIDED_TOUR_VERSION = 1;
 export const GUIDED_TOUR_STORAGE_KEY = `aatma_horizon_guided_tour_v${GUIDED_TOUR_VERSION}`;
@@ -21,7 +21,7 @@ export const PANORAMA_HINT_STORAGE_KEY = `aatma_horizon_panorama_hint_v${GUIDED_
 
 export function readGuidedTourStatus() {
   try {
-    const raw = window.localStorage.getItem(GUIDED_TOUR_STORAGE_KEY);
+    const raw = window.sessionStorage.getItem(GUIDED_TOUR_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (
@@ -39,7 +39,7 @@ export function readGuidedTourStatus() {
 
 export function saveGuidedTourStatus(status) {
   try {
-    window.localStorage.setItem(
+    window.sessionStorage.setItem(
       GUIDED_TOUR_STORAGE_KEY,
       JSON.stringify({
         status,
@@ -48,21 +48,21 @@ export function saveGuidedTourStatus(status) {
       })
     );
   } catch {
-    // Ignore localStorage restrictions (e.g. private browsing)
+    // Ignore sessionStorage restrictions (e.g. private browsing)
   }
 }
 
 export function clearGuidedTourStatus() {
   try {
-    window.localStorage.removeItem(GUIDED_TOUR_STORAGE_KEY);
+    window.sessionStorage.removeItem(GUIDED_TOUR_STORAGE_KEY);
   } catch {
-    // Ignore localStorage restrictions
+    // Ignore sessionStorage restrictions
   }
 }
 
 export function readPanoramaHintSeen() {
   try {
-    return window.localStorage.getItem(PANORAMA_HINT_STORAGE_KEY) === '1';
+    return window.sessionStorage.getItem(PANORAMA_HINT_STORAGE_KEY) === '1';
   } catch {
     return false;
   }
@@ -70,17 +70,17 @@ export function readPanoramaHintSeen() {
 
 export function savePanoramaHintSeen() {
   try {
-    window.localStorage.setItem(PANORAMA_HINT_STORAGE_KEY, '1');
+    window.sessionStorage.setItem(PANORAMA_HINT_STORAGE_KEY, '1');
   } catch {
-    // Ignore localStorage restrictions
+    // Ignore sessionStorage restrictions
   }
 }
 
 export function clearPanoramaHintSeen() {
   try {
-    window.localStorage.removeItem(PANORAMA_HINT_STORAGE_KEY);
+    window.sessionStorage.removeItem(PANORAMA_HINT_STORAGE_KEY);
   } catch {
-    // Ignore localStorage restrictions
+    // Ignore sessionStorage restrictions
   }
 }
 

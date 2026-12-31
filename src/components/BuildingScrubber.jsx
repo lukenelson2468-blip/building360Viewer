@@ -59,7 +59,8 @@ export function BuildingScrubber({
   onApartmentZoomChange,
   showDragPrompt = false,
   onApartmentScrub,
-  hideScrubberPrompt = false
+  hideScrubberPrompt = false,
+  onLandscapeReady
 }) {
   const {
     images,
@@ -94,6 +95,19 @@ export function BuildingScrubber({
     startedOnPin: false
   });
   const preloadedRefs = useRef([]);
+  const landscapeReadyReportedRef = useRef(false);
+
+  const notifyLandscapeReady = useCallback(() => {
+    if (landscapeReadyReportedRef.current) return;
+    landscapeReadyReportedRef.current = true;
+    onLandscapeReady?.();
+  }, [onLandscapeReady]);
+
+  useEffect(() => {
+    if (images.length === 0) {
+      notifyLandscapeReady();
+    }
+  }, [images.length, notifyLandscapeReady]);
 
   const landscapeImageDims = useMemo(
     () => ({
@@ -196,6 +210,7 @@ export function BuildingScrubber({
     if (viewMode === 'building') return;
     const imgEl = imgRef.current;
     if (imgEl && imgEl.complete && imgEl.naturalWidth > 0) {
+      notifyLandscapeReady();
       setDisplayedFrame((prev) => {
         if (
           prev.index === activeIndex &&
@@ -218,6 +233,7 @@ export function BuildingScrubber({
     const loadedIndex = Number(imgEl.dataset.frameIndex);
     if (!Number.isInteger(loadedIndex) || imgEl.naturalWidth <= 0) return;
 
+    notifyLandscapeReady();
     setDisplayedFrame({
       index: loadedIndex,
       width: imgEl.naturalWidth,
@@ -478,6 +494,7 @@ export function BuildingScrubber({
                   src={activeImage.src}
                   data-frame-index={activeIndex}
                   onLoad={handleImageLoad}
+                  onError={notifyLandscapeReady}
                   alt="Building exterior view"
                   draggable={false}
                   decoding="sync"
